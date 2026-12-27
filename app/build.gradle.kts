@@ -9,11 +9,11 @@ plugins {
 }
 
 android {
-  namespace = "com.example"
+  namespace = "com.shuklaagroltd.agrotech"
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.agrotrac.kpmvqr"
+    applicationId = "com.shuklaagroltd.agrotech"
     minSdk = 24
     targetSdk = 37
     versionCode = 1

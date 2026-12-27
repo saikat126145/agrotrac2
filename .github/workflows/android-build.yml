@@ -22,25 +22,32 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Configure pre-installed Android SDK & accept licenses
+      - name: Configure Android SDK & accept licenses
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
           SDKMANAGER=$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n1 || true)
           if [ -n "$SDKMANAGER" ]; then
             echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-            yes | "$SDKMANAGER" --licenses > /dev/null || true
+            (yes || true) | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            if [ ! -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
+              echo "Installing Android SDK platform 37 & build-tools 37.0.0..."
+              "$SDKMANAGER" --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" || \
+              "$SDKMANAGER" --install "platform-tools" "platforms;android-37" "build-tools;37.0.0" || true
+            fi
           else
             echo "::warning::sdkmanager not found under $SDK_ROOT; relying on pre-accepted runner SDK."
           fi
           echo "Using Android SDK at: $SDK_ROOT"
-          ls -la "$SDK_ROOT" || true
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools" 2>/dev/null || true
 
       - name: Prepare debug keystore
         run: |
           if [ -s debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "Decoded debug.keystore from debug.keystore.base64"
           else
             keytool -genkeypair -v \
               -keystore debug.keystore \
@@ -52,6 +59,7 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey | head -n 10 || true
 
       - name: Grant execute permission to gradlew
         run: chmod +x gradlew
@@ -60,10 +68,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - name: Print APK SHA-1
-        run: keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk || true
+          APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk || true
+          fi
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
