@@ -22,6 +22,14 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Check project source tree
+        run: |
+          echo "Active Kotlin sources:"
+          find app/src/main/java -type f | sort
+          if [ -d app/src/main/java/com/example ] && [ -n "$(find app/src/main/java/com/example -type f 2>/dev/null)" ]; then
+            echo "::warning::Leftover files found under app/src/main/java/com/example — delete them on GitHub if they conflict."
+          fi
+
       - name: Configure Android SDK & accept licenses
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -31,16 +39,22 @@ jobs:
           SDKMANAGER=$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n1 || true)
           if [ -n "$SDKMANAGER" ]; then
             echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-            (yes || true) | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            echo "Found sdkmanager: $SDKMANAGER"
+            (yes || true) | "$SDKMANAGER" --licenses > /dev/null || echo "::warning::sdkmanager --licenses returned non-zero"
             if [ ! -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
-              echo "Installing Android SDK platform 37 & build-tools 37.0.0..."
-              "$SDKMANAGER" --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" || \
-              "$SDKMANAGER" --install "platform-tools" "platforms;android-37" "build-tools;37.0.0" || true
+              echo "Installing platform-tools & platforms;android-37.0..."
+              "$SDKMANAGER" --install "platform-tools" "platforms;android-37.0" || \
+              "$SDKMANAGER" --install "platform-tools" "platforms;android-37"
+            fi
+            if [ ! -d "$SDK_ROOT/build-tools/37.0.0" ]; then
+              echo "Installing build-tools;37.0.0..."
+              "$SDKMANAGER" --install "build-tools;37.0.0" || echo "::warning::build-tools;37.0.0 install failed"
             fi
           else
-            echo "::warning::sdkmanager not found under $SDK_ROOT; relying on pre-accepted runner SDK."
+            echo "::warning::sdkmanager not found under $SDK_ROOT; relying on pre-installed runner SDK."
           fi
           echo "Using Android SDK at: $SDK_ROOT"
+          java -version
           ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools" 2>/dev/null || true
 
       - name: Prepare debug keystore
