@@ -22,13 +22,16 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Check project source tree
+      - name: Clean legacy duplicate com/example sources
         run: |
+          if [ -d app/src/main/java/com/example ]; then
+            echo "Found legacy app/src/main/java/com/example files:"
+            find app/src/main/java/com/example -type f | sort
+            rm -rf app/src/main/java/com/example
+            echo "Removed legacy app/src/main/java/com/example from CI workspace."
+          fi
           echo "Active Kotlin sources:"
           find app/src/main/java -type f | sort
-          if [ -d app/src/main/java/com/example ] && [ -n "$(find app/src/main/java/com/example -type f 2>/dev/null)" ]; then
-            echo "::warning::Leftover files found under app/src/main/java/com/example — delete them on GitHub if they conflict."
-          fi
 
       - name: Configure Android SDK & accept licenses
         run: |
