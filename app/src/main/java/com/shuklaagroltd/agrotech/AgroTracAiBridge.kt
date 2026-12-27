@@ -284,6 +284,63 @@ class AgroTracAiBridge(
     }
   }
 
+  @Volatile private var cachedWorkingGeminiModel: String? = null
+
+  private fun extractSuggestedGeminiModel(errorBody: String): String? {
+    val msg =
+      try {
+        JSONObject(errorBody).optJSONObject("error")?.optString("message", "").orEmpty()
+      } catch (_: Exception) {
+        errorBody
+      }
+    val match = Regex("use\\s+models/([a-zA-Z0-9._-]+)", RegexOption.IGNORE_CASE).find(msg)
+    return match?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+  }
+
+  private fun fetchLiveGeminiFlashModel(apiKey: String): String? {
+    return try {
+      val req =
+        Request.Builder()
+          .url("https://generativelanguage.googleapis.com/v1beta/models")
+          .addHeader("x-goog-api-key", apiKey)
+          .get()
+          .build()
+      httpClient.newCall(req).execute().use { resp ->
+        if (!resp.isSuccessful) return null
+        val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("models") ?: return null
+        val candidates = mutableListOf<String>()
+        for (i in 0 until arr.length()) {
+          val obj = arr.optJSONObject(i) ?: continue
+          val rawName = obj.optString("name", "").removePrefix("models/").trim()
+          if (rawName.isEmpty()) continue
+          val methods = obj.optJSONArray("supportedGenerationMethods") ?: continue
+          var supportsGen = false
+          for (j in 0 until methods.length()) {
+            if (methods.optString(j) == "generateContent") {
+              supportsGen = true
+              break
+            }
+          }
+          if (!supportsGen) continue
+          val low = rawName.lowercase()
+          val skip =
+            low.contains("embedding") || low.contains("tts") || low.contains("audio") ||
+              low.contains("image") || low.contains("veo") || low.contains("imagen") ||
+              low.contains("live") || low.contains("robotics")
+          if (!skip && low.contains("gemini") && low.contains("flash")) {
+            candidates.add(rawName)
+          }
+        }
+        candidates.firstOrNull { !it.contains("lite", ignoreCase = true) && !it.contains("preview", ignoreCase = true) }
+          ?: candidates.firstOrNull { !it.contains("lite", ignoreCase = true) }
+          ?: candidates.firstOrNull()
+      }
+    } catch (e: Exception) {
+      Log.w(TAG, "Failed discovering live Gemini flash model", e)
+      null
+    }
+  }
+
   private fun callGemini(
     apiKey: String,
     systemPrompt: String,
@@ -291,10 +348,18 @@ class AgroTracAiBridge(
     imageBase64: String?,
     lang: String,
   ): JSONObject {
-    val models = listOf("gemini-2.5-flash", "gemini-2.0-flash")
+    val queue = ArrayDeque<String>()
+    val tried = linkedSetOf<String>()
+    cachedWorkingGeminiModel?.let { if (it.isNotBlank()) queue.addLast(it) }
+    listOf("gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash").forEach { m ->
+      if (!queue.contains(m)) queue.addLast(m)
+    }
+    var didLiveLookup = false
     var lastError: JSONObject? = null
 
-    for (model in models) {
+    while (queue.isNotEmpty()) {
+      val model = queue.removeFirst()
+      if (!tried.add(model)) continue
       val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
       try {
         val parts = JSONArray()
@@ -338,13 +403,25 @@ class AgroTracAiBridge(
         httpClient.newCall(request).execute().use { resp ->
           val respText = resp.body?.string().orEmpty()
           if (!resp.isSuccessful) {
-            // Try fallback model only if 404 model not found
-            if (resp.code == 404 && model != models.last()) {
+            if (resp.code == 404) {
               lastError = parseHttpError("gemini", resp.code, respText, lang)
+              if (cachedWorkingGeminiModel == model) cachedWorkingGeminiModel = null
+              val hinted = extractSuggestedGeminiModel(respText)
+              if (!hinted.isNullOrEmpty() && !tried.contains(hinted) && !queue.contains(hinted)) {
+                queue.addFirst(hinted)
+              }
+              if (queue.isEmpty() && !didLiveLookup) {
+                didLiveLookup = true
+                val live = fetchLiveGeminiFlashModel(apiKey)
+                if (!live.isNullOrEmpty() && !tried.contains(live)) {
+                  queue.addFirst(live)
+                }
+              }
               return@use
             }
             return parseHttpError("gemini", resp.code, respText, lang)
           }
+          cachedWorkingGeminiModel = model
           val root = JSONObject(respText)
           val textOut =
             root.optJSONArray("candidates")
@@ -367,7 +444,7 @@ class AgroTracAiBridge(
       } catch (e: Exception) {
         Log.w(TAG, "Gemini request error on model=$model", e)
         lastError = errorJson("network_error", friendlyNetworkError(e, lang))
-        if (model != models.last()) continue
+        if (queue.isNotEmpty()) continue
       }
     }
     return lastError ?: errorJson("unknown", if (lang == "bn") "AI থেকে উত্তর পাওয়া যায়নি।" else "No response from AI.")
