@@ -264,15 +264,13 @@
     <svg id="hdr-pattern-left" class="absolute left-0 top-0 h-full w-1/2 pointer-events-none opacity-30" viewBox="0 0 360 60" preserveAspectRatio="xMinYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
     <svg id="hdr-pattern-right" class="absolute right-0 top-0 h-full w-1/2 pointer-events-none" viewBox="0 0 360 60" preserveAspectRatio="xMaxYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
 
-    <div class="max-w-5xl mx-auto px-3 py-2 flex flex-wrap items-center justify-between gap-2 relative z-10">
+    <div class="max-w-5xl mx-auto px-3 py-2 min-h-[52px] flex items-center justify-between gap-2 relative z-10">
       <div class="flex items-center gap-2 min-w-0 flex-1">
         <img id="hdr-logo-img" alt="AgroTrac" class="w-8 h-8 rounded-full object-cover border-2 border-white/80 bg-white shadow shrink-0" />
-        <div class="min-w-0">
-          <div id="hdr-app-name" class="text-sm sm:text-base font-extrabold text-white leading-tight drop-shadow break-words">অ্যাগ্রোট্র্যাক</div>
-          <div id="hdr-company" class="text-[10px] font-bold text-emerald-50/95 leading-tight drop-shadow break-words"></div>
-        </div>
+        <div id="hdr-app-name" class="text-sm sm:text-base font-extrabold text-white leading-none drop-shadow whitespace-nowrap truncate">অ্যাগ্রোট্র্যাক</div>
+        <div id="hdr-company" class="hidden" aria-hidden="true"></div>
       </div>
-      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0 flex-wrap justify-end">
+      <div class="flex items-center gap-1 sm:gap-2 shrink-0 justify-end">
         <button id="btn-ai-scan" onclick="openAiScanLauncherModal()" title="Scan Page (Camera / Gallery)" aria-label="Scan Page" class="relative bg-transparent border-0 p-1.5 text-white font-extrabold text-base leading-none drop-shadow hover:opacity-80 flex items-center justify-center">
           <span>📷</span>
         </button>
@@ -1917,7 +1915,7 @@
       const bn = state.lang === 'bn';
       const setEl = (id, val) => { const e = document.getElementById(id); if (e) e.textContent = val; };
       setEl('hdr-app-name', bn ? 'অ্যাগ্রোট্র্যাক' : 'AgroTrac');
-      setEl('hdr-company', (bn ? state.settings.companyBn : state.settings.companyEn) || '');
+      setEl('hdr-company', '');
       setEl('btn-lang', bn ? 'EN' : 'বাং');
       setEl('btn-new-entry', bn ? 'নতুন এন্ট্রি' : 'New Entry');
       setEl('btn-exist-entry', bn ? 'পুরোনো এন্ট্রি' : 'Exist Entry');
@@ -4206,6 +4204,37 @@
       } catch { return ''; }
     }
 
+    let driveLastAuthError = '';
+
+    function getNativeAppSignatureInfo() {
+      try {
+        if (isNativeAndroidAuthAvailable() && typeof window.AndroidAuthBridge.getAppSignatureInfo === 'function') {
+          const raw = window.AndroidAuthBridge.getAppSignatureInfo();
+          if (raw) return JSON.parse(raw);
+        }
+      } catch {}
+      return null;
+    }
+
+    function copyDriveDiagnosticInfo() {
+      const bn = state.lang === 'bn';
+      const sig = getNativeAppSignatureInfo();
+      const lines = [
+        `Package: ${sig?.packageName || 'com.shuklaagroltd.agrotech'}`,
+        `SHA-1: ${sig?.sha1 || 'unavailable'}`,
+        `Error: ${driveLastAuthError || 'none'}`
+      ].join('\n');
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(lines).then(() => {
+            showToast(bn ? 'কপি হয়েছে!' : 'Copied!');
+          }).catch(() => showToast(lines));
+          return;
+        }
+      } catch {}
+      showToast(lines);
+    }
+
     function openDriveModal() {
       navPush('drive', () => openDriveModal());
       const bn = state.lang === 'bn';
@@ -4215,6 +4244,7 @@
       const lastBackup = getLastBackupLabel();
       const isConnected = Boolean(driveAccessToken || email);
       const nativeMode = isNativeAndroidAuthAvailable();
+      const sig = nativeMode ? getNativeAppSignatureInfo() : null;
       openModal(`
         <div class="flex items-center justify-between pb-2 mb-4 border-b">
           <h3 class="text-base font-extrabold text-slate-800">☁️ ${bn ? 'Google Drive অটো ব্যাকআপ' : 'Google Drive Backup'}</h3>
@@ -4226,6 +4256,18 @@
             ${lastBackup ? `<div class="text-[11px] font-semibold text-slate-600">${bn ? 'শেষ ব্যাকআপ:' : 'Last backup:'} ${escapeHtml(lastBackup)}</div>` : ''}
             <div class="text-[10px] font-semibold text-slate-600">📁 ${DRIVE_FOLDER_NAME} &nbsp;•&nbsp; 📄 ${DRIVE_JSON_NAME} &nbsp;•&nbsp; ${nativeMode ? '📱 Native Google Auth' : '🌐 Web OAuth'}</div>
           </div>
+
+          ${driveLastAuthError ? `
+          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 space-y-1.5">
+            <div class="font-extrabold">⚠️ ${bn ? 'Google সাইন-ইন এরর:' : 'Google Sign-In Error:'}</div>
+            <div class="font-mono text-[10px] break-all select-all">${escapeHtml(driveLastAuthError)}</div>
+            ${sig ? `<div class="font-mono text-[10px] text-rose-800 break-all pt-1 border-t border-rose-200">Pkg: ${escapeHtml(sig.packageName || '')}<br/>SHA-1: ${escapeHtml(sig.sha1 || '')}</div>` : ''}
+            <button type="button" onclick="copyDriveDiagnosticInfo()" class="mt-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[10px]">📋 ${bn ? 'এরর ও SHA-1 কপি করুন' : 'Copy Error & SHA-1'}</button>
+          </div>` : (sig ? `
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 font-mono text-[10px] break-all flex items-center justify-between gap-2">
+            <div>Pkg: ${escapeHtml(sig.packageName || '')}<br/>SHA-1: ${escapeHtml(sig.sha1 || '')}</div>
+            <button type="button" onclick="copyDriveDiagnosticInfo()" class="shrink-0 px-2 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-sans font-bold text-[10px]">📋</button>
+          </div>` : '')}
 
           <div class="space-y-2 pt-1">
             <button onclick="connectGoogleDrive(${isConnected ? 'true' : 'false'})" class="w-full py-3 rounded-xl btn-3d btn-blue text-white font-extrabold text-sm">🔗 ${isConnected ? (bn ? 'Gmail পরিবর্তন করুন (Switch Gmail)' : 'Switch Gmail') : (bn ? 'Google Drive কানেক্ট করুন (Connect)' : 'Connect Google Drive')}</button>
@@ -4247,9 +4289,12 @@
     window.onNativeGoogleAuthSuccess = async function(accessToken, email) {
       const bn = state.lang === 'bn';
       if (!accessToken) {
-        showToast(bn ? 'Google অ্যাক্সেস টোকেন পাওয়া যায়নি!' : 'Google did not return an access token!');
+        driveLastAuthError = bn ? 'Google অ্যাক্সেস টোকেন পাওয়া যায়নি!' : 'Google did not return an access token!';
+        showToast(driveLastAuthError);
+        refreshDriveRelatedModals();
         return;
       }
+      driveLastAuthError = '';
       driveAccessToken = String(accessToken);
       const expiresAt = Date.now() + 55 * 60 * 1000;
       if (email) driveUserEmail = String(email).trim();
@@ -4280,7 +4325,9 @@
     window.onNativeGoogleAuthError = function(msg) {
       const bn = state.lang === 'bn';
       const detail = String(msg || '').trim();
-      showToast(detail ? `Google Sign-In: ${detail}` : (bn ? 'Google সাইন-ইন বাতিল বা ব্যর্থ হয়েছে!' : 'Google Sign-In cancelled or failed!'));
+      driveLastAuthError = detail || (bn ? 'Google সাইন-ইন বাতিল বা ব্যর্থ হয়েছে!' : 'Google Sign-In cancelled or failed!');
+      showToast(`Google Sign-In: ${driveLastAuthError}`);
+      refreshDriveRelatedModals();
     };
 
     let driveSilentRefreshPromise = null;

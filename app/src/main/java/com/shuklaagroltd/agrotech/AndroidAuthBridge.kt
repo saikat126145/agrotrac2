@@ -3,6 +3,8 @@ package com.shuklaagroltd.agrotech
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -14,6 +16,7 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import org.json.JSONObject
 
 class AndroidAuthBridge(
@@ -42,6 +45,39 @@ class AndroidAuthBridge(
 
   @JavascriptInterface
   fun getConnectedEmail(): String = prefs.getString(KEY_EMAIL, "").orEmpty()
+
+  @JavascriptInterface
+  fun getAppSignatureInfo(): String {
+    val pkg = activity.packageName
+    var sha1 = ""
+    try {
+      val pm = activity.packageManager
+      val sigBytes =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+          val info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)
+          val signingInfo = info.signingInfo
+          val certs =
+            if (signingInfo != null && signingInfo.hasMultipleSigners()) {
+              signingInfo.apkContentsSigners
+            } else {
+              signingInfo?.signingCertificateHistory
+            }
+          certs?.firstOrNull()?.toByteArray()
+        } else {
+          @Suppress("DEPRECATION")
+          val info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES)
+          @Suppress("DEPRECATION")
+          info.signatures?.firstOrNull()?.toByteArray()
+        }
+      if (sigBytes != null) {
+        val digest = MessageDigest.getInstance("SHA-1").digest(sigBytes)
+        sha1 = digest.joinToString(":") { b -> "%02X".format(b) }
+      }
+    } catch (e: Exception) {
+      Log.w(TAG, "Failed to read APK SHA-1", e)
+    }
+    return JSONObject().put("packageName", pkg).put("sha1", sha1).toString()
+  }
 
   @JavascriptInterface
   fun signInWithGoogle() {
@@ -97,17 +133,43 @@ class AndroidAuthBridge(
     }
   }
 
+  private fun describeApiException(e: ApiException): String {
+    val code = e.statusCode
+    val hint =
+      when (code) {
+        10 -> "DEVELOPER_ERROR (SHA-1 or package name mismatch in Google Cloud Android OAuth client)"
+        12500 -> "SIGN_IN_FAILED (Check OAuth consent screen, Drive API enabled, or test users)"
+        12501 -> "Cancelled by user"
+        12502 -> "Sign-in currently in progress"
+        7 -> "NETWORK_ERROR (Check internet connection)"
+        8 -> "INTERNAL_ERROR (Google Play Services internal error)"
+        28444 -> "Caller not authorized (Add Android OAuth client with exact Package + SHA-1 in Google Cloud)"
+        else -> e.message.orEmpty().ifBlank { "Google authorization failed" }
+      }
+    return "Code $code: $hint"
+  }
+
   fun handleAuthorizationIntent(resultCode: Int, data: Intent?) {
-    if (resultCode != Activity.RESULT_OK || data == null) {
-      notifyError("Google Sign-In cancelled.")
+    if (data == null) {
+      notifyError(
+        if (resultCode == Activity.RESULT_CANCELED) {
+          "Google Sign-In cancelled (RESULT_CANCELED)."
+        } else {
+          "Google Sign-In returned no data (resultCode=$resultCode)."
+        }
+      )
       return
     }
     try {
       val result = authClient.getAuthorizationResultFromIntent(data)
+      if (resultCode != Activity.RESULT_OK && result.accessToken.isNullOrEmpty()) {
+        notifyError("Google Sign-In cancelled (resultCode=$resultCode).")
+        return
+      }
       handleAuthorizationResult(result)
     } catch (e: ApiException) {
       Log.w(TAG, "Authorization result error: ${e.statusCode}", e)
-      notifyError(e.message ?: "Google authorization failed (${e.statusCode}).")
+      notifyError(describeApiException(e))
     } catch (e: Exception) {
       Log.w(TAG, "Authorization intent parsing failed", e)
       notifyError(e.message ?: "Google authorization failed.")
@@ -161,7 +223,10 @@ class AndroidAuthBridge(
             silentRefreshInFlight = false
             notifySilentRefreshResult(false, "", prefs.getString(KEY_EMAIL, "").orEmpty())
           } else {
-            notifyError(e.message ?: "Google authorization failed. Check Play Services & SHA-1 config.")
+            val detail =
+              if (e is ApiException) describeApiException(e)
+              else (e.message ?: "Google authorization failed. Check Play Services & SHA-1 config.")
+            notifyError(detail)
           }
         }
     } catch (e: Exception) {
