@@ -432,6 +432,7 @@ private fun AgroTracScreen(
               settings.builtInZoomControls = false
               settings.displayZoomControls = false
               settings.setSupportZoom(false)
+              settings.textZoom = 100
               settings.mediaPlaybackRequiresUserGesture = false
               settings.cacheMode = WebSettings.LOAD_DEFAULT
               settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW

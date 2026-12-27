@@ -61,10 +61,18 @@ jobs:
           ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools" 2>/dev/null || true
 
       - name: Prepare debug keystore
+        id: keystore
+        env:
+          SECRET_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ -s debug.keystore.base64 ]; then
+          if [ -n "$SECRET_KEYSTORE_B64" ]; then
+            printf '%s' "$SECRET_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > debug.keystore
+            echo "Decoded debug.keystore from GitHub Secret DEBUG_KEYSTORE_BASE64"
+            echo "generated=false" >> "$GITHUB_OUTPUT"
+          elif [ -s debug.keystore.base64 ]; then
             tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
             echo "Decoded debug.keystore from debug.keystore.base64"
+            echo "generated=false" >> "$GITHUB_OUTPUT"
           else
             keytool -genkeypair -v \
               -keystore debug.keystore \
@@ -75,8 +83,19 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+            base64 -w 0 debug.keystore > debug-keystore-base64.txt
+            echo "generated=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::No DEBUG_KEYSTORE_BASE64 secret or debug.keystore.base64 found. A new debug keystore was generated — download AgroTrac-signing-key-once, save it as GitHub Secret DEBUG_KEYSTORE_BASE64, and register its SHA-1 once."
           fi
           keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey | head -n 10 || true
+
+      - name: Upload one-time keystore text (for GitHub Secret setup)
+        if: steps.keystore.outputs.generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AgroTrac-signing-key-once
+          path: debug-keystore-base64.txt
+          retention-days: 1
 
       - name: Grant execute permission to gradlew
         run: chmod +x gradlew

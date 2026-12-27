@@ -26,6 +26,7 @@
       overflow-x: clip;
       -webkit-tap-highlight-color: transparent;
       -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
     }
     body {
       font-family: 'Inter', 'Noto Sans Bengali', sans-serif;
@@ -77,6 +78,60 @@
       padding-left: var(--safe-left, env(safe-area-inset-left, 0px));
       padding-right: var(--safe-right, env(safe-area-inset-right, 0px));
       transition: background 0.3s ease, border-color 0.3s ease;
+    }
+    .hdr-inner {
+      min-height: 50px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    #hdr-logo-img {
+      width: clamp(26px, 8vw, 34px);
+      height: clamp(26px, 8vw, 34px);
+      flex-shrink: 0;
+    }
+    #hdr-app-name {
+      font-size: clamp(12.5px, 4vw, 17px);
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hdr-actions {
+      display: flex;
+      align-items: center;
+      gap: clamp(1px, 0.6vw, 6px);
+      flex-shrink: 0;
+    }
+    .hdr-actions > button {
+      padding: clamp(4px, 1.3vw, 7px);
+      font-size: clamp(14px, 4.3vw, 17px);
+      line-height: 1;
+      min-width: clamp(28px, 8.2vw, 36px);
+      min-height: clamp(32px, 8.8vw, 38px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    #btn-lang {
+      font-size: clamp(10.5px, 3.1vw, 12.5px);
+      padding-left: clamp(4px, 1.2vw, 6px);
+      padding-right: clamp(4px, 1.2vw, 6px);
+    }
+    #modal-box h3 {
+      min-width: 0;
+      font-size: clamp(13.5px, 4vw, 16px);
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+    #modal-box .border-b {
+      gap: 8px;
+    }
+    #modal-box .border-b > button:last-child {
+      flex-shrink: 0;
     }
     main {
       width: 100%;
@@ -264,27 +319,27 @@
     <svg id="hdr-pattern-left" class="absolute left-0 top-0 h-full w-1/2 pointer-events-none opacity-30" viewBox="0 0 360 60" preserveAspectRatio="xMinYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
     <svg id="hdr-pattern-right" class="absolute right-0 top-0 h-full w-1/2 pointer-events-none" viewBox="0 0 360 60" preserveAspectRatio="xMaxYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
 
-    <div class="max-w-5xl mx-auto px-3 py-2 min-h-[52px] flex items-center justify-between gap-2 relative z-10">
-      <div class="flex items-center gap-2 min-w-0 flex-1">
-        <img id="hdr-logo-img" alt="AgroTrac" class="w-8 h-8 rounded-full object-cover border-2 border-white/80 bg-white shadow shrink-0" />
-        <div id="hdr-app-name" class="text-sm sm:text-base font-extrabold text-white leading-none drop-shadow whitespace-nowrap truncate">অ্যাগ্রোট্র্যাক</div>
+    <div class="max-w-5xl mx-auto hdr-inner relative z-10">
+      <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
+        <img id="hdr-logo-img" alt="AgroTrac" class="rounded-full object-cover border-2 border-white/80 bg-white shadow shrink-0" />
+        <div id="hdr-app-name" class="font-extrabold text-white drop-shadow">অ্যাগ্রোট্র্যাক</div>
         <div id="hdr-company" class="hidden" aria-hidden="true"></div>
       </div>
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0 justify-end">
-        <button id="btn-ai-scan" onclick="openAiScanLauncherModal()" title="Scan Page (Camera / Gallery)" aria-label="Scan Page" class="relative bg-transparent border-0 p-1.5 text-white font-extrabold text-base leading-none drop-shadow hover:opacity-80 flex items-center justify-center">
+      <div class="hdr-actions justify-end">
+        <button id="btn-ai-scan" onclick="openAiScanLauncherModal()" title="Scan Page (Camera / Gallery)" aria-label="Scan Page" class="relative bg-transparent border-0 text-white font-extrabold drop-shadow hover:opacity-80">
           <span>📷</span>
         </button>
-        <button id="btn-ai-chat" onclick="openAiChatModal()" title="AI Chat Assistant" aria-label="AI Chat Assistant" class="relative bg-transparent border-0 p-1.5 text-white font-extrabold text-base leading-none drop-shadow hover:opacity-80 flex items-center justify-center">
+        <button id="btn-ai-chat" onclick="openAiChatModal()" title="AI Chat Assistant" aria-label="AI Chat Assistant" class="relative bg-transparent border-0 text-white font-extrabold drop-shadow hover:opacity-80">
           <span>🤖</span>
         </button>
-        <button id="btn-local-save" onclick="handleLocalSaveIconClick()" title="Save to Local Folder (Ctrl+S)" class="relative bg-transparent border-0 p-1.5 text-white font-extrabold text-base leading-none drop-shadow hover:opacity-80 flex items-center justify-center">
+        <button id="btn-local-save" onclick="handleLocalSaveIconClick()" title="Save to Local Folder (Ctrl+S)" class="relative bg-transparent border-0 text-white font-extrabold drop-shadow hover:opacity-80">
           <span>💾</span>
           <span id="local-save-dot" class="hidden absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-emerald-400 border border-white"></span>
         </button>
-        <button id="btn-lang" onclick="toggleLang()" class="bg-transparent border-0 p-1.5 text-white font-extrabold text-xs leading-none drop-shadow hover:opacity-80 whitespace-nowrap">
+        <button id="btn-lang" onclick="toggleLang()" class="bg-transparent border-0 text-white font-extrabold drop-shadow hover:opacity-80 whitespace-nowrap">
           বাং
         </button>
-        <button onclick="openSettingsModal()" title="Settings" class="bg-transparent border-0 p-1.5 text-white font-extrabold text-base leading-none drop-shadow hover:opacity-80 flex items-center justify-center">
+        <button onclick="openSettingsModal()" title="Settings" class="bg-transparent border-0 text-white font-extrabold drop-shadow hover:opacity-80">
           ⚙️
         </button>
       </div>
@@ -4186,8 +4241,11 @@
           </div>
           <button onclick="downloadJsonBackup()" class="w-full py-3 rounded-xl btn-3d btn-green text-white font-extrabold text-sm">⬇️ ${bn ? 'সিঙ্গেল JSON ব্যাকআপ ডাউনলোড করুন' : 'Download Single JSON Backup'}</button>
           <button onclick="exportAllExcel()" class="w-full py-2.5 rounded-xl btn-3d btn-blue text-white font-extrabold text-xs">📊 ${bn ? 'ম্যানুয়াল Excel (CSV) ডাউনলোড' : 'Manual Excel (CSV) Export'}</button>
-          <label class="block w-full py-3 rounded-xl bg-amber-50 hover:bg-amber-100 border-2 border-dashed border-amber-400 text-center text-amber-800 font-extrabold text-sm cursor-pointer">
-            🗑️ ${bn ? 'JSON থেকে মুছে যাওয়া আইটেম Restore' : 'Restore Deleted Items from JSON'}
+          <button onclick="openSmartRestoreModal()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm shadow">
+            ♻️ ${bn ? 'অটো Restore (ফোল্ডার + Drive থেকে)' : 'Auto Restore (Folder + Drive)'}
+          </button>
+          <label class="block w-full py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border-2 border-dashed border-amber-400 text-center text-amber-800 font-extrabold text-xs cursor-pointer">
+            📂 ${bn ? 'অন্য JSON ফাইল সিলেক্ট করে Restore' : 'Pick Another JSON File to Restore'}
             <input type="file" accept=".json,application/json" onchange="uploadJsonBackup(event)" class="hidden" />
           </label>
         </div>
@@ -5446,12 +5504,25 @@
 
     /* ================= লোকাল ফোল্ডার সেভ ও এক্সপোর্ট (Single JSON Only) ================= */
     function triggerBlobDownload(content, filename, mime) {
+      if (isNativeExportBridgeAvailable() && typeof window.AndroidExportBridge.saveFile === 'function') {
+        try {
+          const bytes = content instanceof Uint8Array
+            ? content
+            : new TextEncoder().encode(String(content ?? ''));
+          const b64 = uint8ArrayToBase64(bytes);
+          const cleanMime = String(mime || 'application/octet-stream').split(';')[0].trim();
+          return Boolean(window.AndroidExportBridge.saveFile(b64, filename, cleanMime));
+        } catch (err) {
+          console.warn('Native saveFile failed, falling back to blob download', err);
+        }
+      }
       const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = filename;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return true;
     }
 
     function buildFullLedgerCsv() {
@@ -5468,17 +5539,28 @@
     }
 
     function exportAllExcel() {
-      triggerBlobDownload(buildFullLedgerCsv(), `AgroTrac_Ledger_${state.activeYear || todayISO()}.csv`, 'text/csv;charset=utf-8;');
-      markBackupDone();
-      showToast(state.lang === 'bn' ? '📊 Excel (CSV) ডাউনলোড হয়েছে!' : '📊 Excel (CSV) downloaded!');
+      const bn = state.lang === 'bn';
+      const fileName = `AgroTrac_Ledger_${state.activeYear || todayISO()}.csv`;
+      const ok = triggerBlobDownload(buildFullLedgerCsv(), fileName, 'text/csv;charset=utf-8;');
+      if (ok) {
+        markBackupDone();
+        showToast(bn ? `📊 Excel (CSV) Downloads/AgroTrac ফোল্ডারে সেভ হয়েছে!` : `📊 Saved ${fileName} to Downloads/AgroTrac!`);
+      } else {
+        showToast(bn ? '❌ Excel (CSV) সেভ করা যায়নি!' : '❌ Failed to save Excel (CSV)!');
+      }
     }
 
     async function downloadJsonBackup() {
+      const bn = state.lang === 'bn';
       const existing = await readCurrentLocalFolderEnvelope();
       const merged = buildMergedBackupJson(existing, state);
-      triggerBlobDownload(JSON.stringify(merged, null, 2), DRIVE_JSON_NAME, 'application/json');
-      markBackupDone();
-      showToast(state.lang === 'bn' ? `✅ ${DRIVE_JSON_NAME} ডাউনলোড হয়েছে!` : `✅ ${DRIVE_JSON_NAME} downloaded!`);
+      const ok = triggerBlobDownload(JSON.stringify(merged, null, 2), DRIVE_JSON_NAME, 'application/json');
+      if (ok) {
+        markBackupDone();
+        showToast(bn ? `✅ ${DRIVE_JSON_NAME} Downloads/AgroTrac-এ সেভ হয়েছে!` : `✅ Saved ${DRIVE_JSON_NAME} to Downloads/AgroTrac!`);
+      } else {
+        showToast(bn ? `❌ ${DRIVE_JSON_NAME} সেভ করা যায়নি!` : `❌ Failed to save ${DRIVE_JSON_NAME}!`);
+      }
     }
 
     function uploadJsonBackup(event) {
