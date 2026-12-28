@@ -5,8 +5,10 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ComponentCallbacks2
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import java.io.File
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -30,8 +32,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import java.io.File
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +80,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    configureAppCheck(this, intent)
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
       navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -151,6 +157,10 @@ private fun AgroTracScreen(
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val mainHandler = remember { Handler(Looper.getMainLooper()) }
+  val configuration = LocalConfiguration.current
+  val targetTextZoom = remember(configuration.fontScale) {
+    (configuration.fontScale * 100f).roundToInt().coerceIn(95, 125)
+  }
   var webViewRef by remember { mutableStateOf<WebView?>(null) }
   var webViewGeneration by remember { mutableIntStateOf(0) }
   var rendererCrashCount by remember { mutableIntStateOf(0) }
@@ -158,6 +168,15 @@ private fun AgroTracScreen(
   var latestInsets by remember { mutableStateOf(SafeInsetsDp()) }
   var lastPushedInsets by remember { mutableStateOf<SafeInsetsDp?>(null) }
   var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+  var suppressAutoLockUntilMs by remember { mutableStateOf(0L) }
+
+  fun markExternalPickerLaunched() {
+    suppressAutoLockUntilMs = System.currentTimeMillis() + 60_000L
+  }
+
+  LaunchedEffect(webViewRef, targetTextZoom) {
+    webViewRef?.settings?.textZoom = targetTextZoom
+  }
 
   fun updateWebView(wv: WebView?) {
     webViewRef = wv
@@ -229,6 +248,7 @@ private fun AgroTracScreen(
         activity = activity,
         webViewProvider = { webViewRef },
         onLaunchResolution = { req ->
+          markExternalPickerLaunched()
           authIntentSenderLauncher.launch(req)
         },
       ).also { authBridgeHolder[0] = it }
@@ -242,6 +262,7 @@ private fun AgroTracScreen(
         context = context.applicationContext,
         webViewProvider = { webViewRef },
         onPickFolder = {
+          markExternalPickerLaunched()
           webViewRef?.post { folderPickerLauncher.launch(null) }
         },
         onFolderCleared = {
@@ -256,6 +277,7 @@ private fun AgroTracScreen(
         },
         onRequestNotificationPermission = {
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            markExternalPickerLaunched()
             webViewRef?.post {
               notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
@@ -265,67 +287,93 @@ private fun AgroTracScreen(
       ).also { bridgeHolder[0] = it }
     }
 
-  val aiBridgeHolder = remember { arrayOfNulls<AgroTracAiBridge>(1) }
+  val biometricBridge =
+    remember(activity) {
+      AndroidBiometricBridge(
+        activity = activity,
+        webViewProvider = { webViewRef },
+      )
+    }
+
+  val scannerBridgeHolder = remember { arrayOfNulls<AgroTracScannerBridge>(1) }
   var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
 
-  val cameraLauncher =
+  val takePictureLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
       val uri = pendingCameraUri
       pendingCameraUri = null
       if (success && uri != null) {
-        aiBridgeHolder[0]?.onImageUriReceived(uri, "camera")
-      } else {
-        aiBridgeHolder[0]?.onImagePickerCancelled("camera")
+        scannerBridgeHolder[0]?.processImageUri(uri)
       }
     }
 
-  val galleryLauncher =
+  fun launchCameraCaptureInternal() {
+    try {
+      val scanDir = File(context.cacheDir, "scans").apply { mkdirs() }
+      val photoFile = File(scanDir, "scan_${System.currentTimeMillis()}.jpg")
+      val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", photoFile)
+      pendingCameraUri = uri
+      markExternalPickerLaunched()
+      takePictureLauncher.launch(uri)
+    } catch (e: Exception) {
+      pendingCameraUri = null
+      Log.e(TAG, "Failed to launch camera", e)
+      scannerBridgeHolder[0]?.notifyError("camera_error", e.localizedMessage ?: "Could not open camera.")
+    }
+  }
+
+  val cameraPermissionLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      if (granted) {
+        launchCameraCaptureInternal()
+      } else {
+        scannerBridgeHolder[0]?.notifyError(
+          "permission_denied",
+          "Camera permission denied. Allow camera access or pick a photo from gallery.",
+        )
+      }
+    }
+
+  val photoPickerLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
       if (uri != null) {
-        aiBridgeHolder[0]?.onImageUriReceived(uri, "gallery")
-      } else {
-        aiBridgeHolder[0]?.onImagePickerCancelled("gallery")
+        scannerBridgeHolder[0]?.processImageUri(uri)
       }
     }
 
-  val aiBridge =
-    remember(context) {
-      AgroTracAiBridge(
+  val scannerBridge =
+    remember(context, lifecycleOwner) {
+      AgroTracScannerBridge(
         context = context.applicationContext,
+        scope = lifecycleOwner.lifecycleScope,
         webViewProvider = { webViewRef },
         onCaptureCamera = {
-          webViewRef?.post {
-            try {
-              val scansDir = File(context.cacheDir, "scans").apply { mkdirs() }
-              val outFile = File(scansDir, "scan_${System.currentTimeMillis()}.jpg")
-              val uri =
-                FileProvider.getUriForFile(
-                  context,
-                  "${context.packageName}.fileprovider",
-                  outFile,
-                )
-              pendingCameraUri = uri
-              cameraLauncher.launch(uri)
-            } catch (e: Exception) {
-              Log.w(TAG, "Failed launching camera capture", e)
-              pendingCameraUri = null
-              aiBridgeHolder[0]?.onImagePickerCancelled("camera")
+          mainHandler.post {
+            val granted =
+              ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+            if (granted) {
+              launchCameraCaptureInternal()
+            } else {
+              markExternalPickerLaunched()
+              cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
             }
           }
         },
         onPickGallery = {
-          webViewRef?.post {
+          mainHandler.post {
             try {
-              galleryLauncher.launch(
+              markExternalPickerLaunched()
+              photoPickerLauncher.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
               )
             } catch (e: Exception) {
-              Log.w(TAG, "Failed launching photo picker", e)
-              aiBridgeHolder[0]?.onImagePickerCancelled("gallery")
+              Log.e(TAG, "Failed to launch photo picker", e)
+              scannerBridgeHolder[0]?.notifyError("picker_error", e.localizedMessage ?: "Could not open gallery.")
             }
           }
         },
-      ).also { aiBridgeHolder[0] = it }
+      ).also { scannerBridgeHolder[0] = it }
     }
 
   BackHandler {
@@ -351,13 +399,32 @@ private fun AgroTracScreen(
   DisposableEffect(lifecycleOwner) {
     val observer = LifecycleEventObserver { _, event ->
       when (event) {
-        Lifecycle.Event.ON_RESUME -> webViewRef?.onResume()
+        Lifecycle.Event.ON_RESUME -> {
+          webViewRef?.onResume()
+          // Reset picker suppression after returning cleanly
+          if (suppressAutoLockUntilMs > 0L && System.currentTimeMillis() > suppressAutoLockUntilMs) {
+            suppressAutoLockUntilMs = 0L
+          } else if (suppressAutoLockUntilMs > 0L) {
+            // Allow a brief grace after returning from a picker
+            suppressAutoLockUntilMs = 0L
+          }
+        }
         Lifecycle.Event.ON_PAUSE -> webViewRef?.onPause()
+        Lifecycle.Event.ON_STOP -> {
+          val wv = webViewRef
+          val skipLock = System.currentTimeMillis() < suppressAutoLockUntilMs
+          wv?.evaluateJavascript(
+            "(function(){ if (typeof window.onAndroidAppBackgrounded === 'function') { window.onAndroidAppBackgrounded(${!skipLock}); } })();",
+            null,
+          )
+        }
         else -> Unit
       }
     }
     lifecycleOwner.lifecycle.addObserver(observer)
     onDispose {
+      biometricBridge.cancelPending()
+      scannerBridge.dispose()
       lifecycleOwner.lifecycle.removeObserver(observer)
     }
   }
@@ -432,7 +499,7 @@ private fun AgroTracScreen(
               settings.builtInZoomControls = false
               settings.displayZoomControls = false
               settings.setSupportZoom(false)
-              settings.textZoom = 100
+              settings.textZoom = targetTextZoom
               settings.mediaPlaybackRequiresUserGesture = false
               settings.cacheMode = WebSettings.LOAD_DEFAULT
               settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -455,7 +522,8 @@ private fun AgroTracScreen(
               addJavascriptInterface(bridge, "AgroTracAndroid")
               addJavascriptInterface(authBridge, "AndroidAuthBridge")
               addJavascriptInterface(exportBridge, "AndroidExportBridge")
-              addJavascriptInterface(aiBridge, "AgroTracAi")
+              addJavascriptInterface(biometricBridge, "AndroidBiometricBridge")
+              addJavascriptInterface(scannerBridge, "AgroTracScanner")
 
               webViewClient =
                 object : WebViewClient() {
@@ -551,6 +619,7 @@ private fun AgroTracScreen(
                             addCategory(Intent.CATEGORY_OPENABLE)
                             type = "*/*"
                           }
+                      markExternalPickerLaunched()
                       filePickerLauncher.launch(intent)
                       true
                     } catch (_: Exception) {
@@ -578,7 +647,8 @@ private fun safelyDestroyWebView(webView: WebView) {
     webView.removeJavascriptInterface("AgroTracAndroid")
     webView.removeJavascriptInterface("AndroidAuthBridge")
     webView.removeJavascriptInterface("AndroidExportBridge")
-    webView.removeJavascriptInterface("AgroTracAi")
+    webView.removeJavascriptInterface("AndroidBiometricBridge")
+    webView.removeJavascriptInterface("AgroTracScanner")
     webView.onPause()
     (webView.parent as? ViewGroup)?.removeView(webView)
     webView.destroy()
