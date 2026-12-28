@@ -2831,7 +2831,7 @@
           `<option value="${idx}" ${idx === bp.bm ? 'selected' : ''}>${mName}</option>`
         ).join('');
         const minY = Math.min(bp.by, 1430);
-        const maxY = Math.max(bp.by, 1436);
+        const maxY = Math.max(bp.by, 1536);
         const yearOpts = [];
         for (let y = minY; y <= maxY; y++) {
           yearOpts.push(`<option value="${y}" ${y === bp.by ? 'selected' : ''}>${toBnNum(y)}</option>`);
@@ -3503,42 +3503,42 @@
       navPush('new_entry', () => openNewEntryModal());
       const bn = state.lang === 'bn';
       openModal(`
-        <div class="flex items-center justify-between pb-2 mb-2.5 border-b gap-2">
-          <h3 class="text-base font-extrabold text-emerald-800 truncate">➕ ${bn ? 'নতুন এন্ট্রি' : 'New Entry'}</h3>
-          <div class="flex items-center gap-1 shrink-0">
-            <button id="btn-ne-cam-icon" type="button" onclick="startHandwrittenScan('camera')" aria-label="${bn ? 'ছবি তুলুন' : 'Camera Scan'}" title="${bn ? 'ছবি তুলুন' : 'Camera Scan'}" class="min-w-[48px] min-h-[48px] rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xl flex items-center justify-center">📷</button>
-            <button id="btn-ne-gal-icon" type="button" onclick="startHandwrittenScan('gallery')" aria-label="${bn ? 'গ্যালারি ছবি' : 'Gallery Photo'}" title="${bn ? 'গ্যালারি ছবি' : 'Gallery Photo'}" class="min-w-[48px] min-h-[48px] rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xl flex items-center justify-center">🖼️</button>
-            <button onclick="navBack()" aria-label="Close" class="min-w-[48px] min-h-[48px] text-slate-400 hover:text-slate-700 font-bold text-lg flex items-center justify-center">✕</button>
+        <div class="flex items-center justify-between pb-1.5 mb-2 border-b gap-2">
+          <h3 class="text-sm font-extrabold text-emerald-800 truncate">➕ ${bn ? 'নতুন এন্ট্রি' : 'New Entry'}</h3>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btn-ne-cam-icon" type="button" onclick="startHandwrittenScan('camera')" aria-label="${bn ? 'ছবি তুলুন' : 'Camera Scan'}" title="${bn ? 'ছবি তুলুন' : 'Camera Scan'}" class="bg-transparent border-0 p-0 text-xl leading-none flex items-center justify-center min-w-[40px] min-h-[40px] active:scale-90 transition">📷</button>
+            <button id="btn-ne-gal-icon" type="button" onclick="startHandwrittenScan('gallery')" aria-label="${bn ? 'গ্যালারি ছবি' : 'Gallery Photo'}" title="${bn ? 'গ্যালারি ছবি' : 'Gallery Photo'}" class="bg-transparent border-0 p-0 text-xl leading-none flex items-center justify-center min-w-[40px] min-h-[40px] active:scale-90 transition">🖼️</button>
+            <button onclick="navBack()" aria-label="Close" class="bg-transparent border-0 p-0 text-slate-400 hover:text-slate-700 font-bold text-lg leading-none flex items-center justify-center min-w-[40px] min-h-[40px]">✕</button>
           </div>
         </div>
-        <div class="space-y-2.5 text-xs pb-36">
+        <div class="space-y-2 text-xs pb-44">
           <div>
             <div class="flex items-center justify-between">
               <label class="font-bold text-slate-700">${bn ? 'তারিখ' : 'Date'} <span class="text-rose-600">*</span></label>
               <span id="ne-date-prev" class="text-[11px] font-extrabold text-emerald-700">${formatDate(todayISO(), state.lang)}</span>
             </div>
-            ${renderDatePickerButton('ne-date', todayISO(), 'w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold', "const p=document.getElementById('ne-date-prev'); if(p) p.textContent=formatDate(val, state.lang);")}
+            ${renderDatePickerButton('ne-date', todayISO(), 'w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold', "const p=document.getElementById('ne-date-prev'); if(p) p.textContent=formatDate(val, state.lang);")}
           </div>
           <div>
             <label class="font-bold text-slate-700">${bn ? 'গ্রাহকের নাম' : 'Customer Name'} <span class="text-rose-600">*</span></label>
-            <input id="ne-name" type="text" onfocus="guardFolderOnNewEntryFocus(this)" onblur="autoConvertInputToBangla(this); checkDuplicateNameOnBlur(this.value)" placeholder="${bn ? 'গ্রাহকের নাম লিখুন' : 'Enter customer name'}" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
+            <input id="ne-name" type="text" onfocus="guardFolderOnNewEntryFocus(this)" onblur="autoConvertInputToBangla(this); checkDuplicateNameOnBlur(this.value)" placeholder="${bn ? 'গ্রাহকের নাম লিখুন' : 'Enter customer name'}" class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
             <div id="ne-dup-warn" class="hidden mt-1 text-[11px] font-bold text-amber-700"></div>
           </div>
           <div>
             <label class="font-bold text-slate-700">${bn ? 'মোবাইল নম্বর (ঐচ্ছিক, ঠিক ১০ সংখ্যা)' : 'Mobile No (Optional, 10 digits)'}</label>
-            <input id="ne-phone" type="tel" maxlength="10" inputmode="numeric" onfocus="guardFolderOnNewEntryFocus(this)" placeholder="10 digit mobile" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
+            <input id="ne-phone" type="tel" maxlength="10" inputmode="numeric" onfocus="guardFolderOnNewEntryFocus(this)" placeholder="10 digit mobile" class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
           </div>
           <div>
             <label class="font-bold text-slate-700">${bn ? 'জমির নাম' : 'Land Name'}</label>
-            <input id="ne-land" type="text" onfocus="guardFolderOnNewEntryFocus(this)" onblur="autoConvertInputToBangla(this)" placeholder="${bn ? 'যেমন: বড় জমি' : 'e.g. North Field'}" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
+            <input id="ne-land" type="text" onfocus="guardFolderOnNewEntryFocus(this)" onblur="autoConvertInputToBangla(this)" placeholder="${bn ? 'যেমন: বড় জমি' : 'e.g. North Field'}" class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
           </div>
           <div>
             <label class="font-bold text-slate-700">${bn ? 'ড্রাইভার সময় (মিনিট)' : 'Driver Time (Min)'} <span class="text-rose-600">*</span></label>
-            <input id="ne-dmin" type="number" min="0" step="any" onfocus="guardFolderOnNewEntryFocus(this)" placeholder="0" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+            <input id="ne-dmin" type="number" min="0" step="any" onfocus="guardFolderOnNewEntryFocus(this)" placeholder="0" class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
           </div>
-          <div class="grid grid-cols-2 gap-2 pt-2">
-            <button onclick="submitNewEntry(false)" class="py-3 rounded-xl btn-3d btn-green text-white font-extrabold text-xs min-h-[48px]">💾 Save Draft</button>
-            <button onclick="submitNewEntry(true)" class="py-3 rounded-xl btn-3d btn-blue text-white font-extrabold text-xs min-h-[48px]">🧮 Edit & Calculate</button>
+          <div class="grid grid-cols-2 gap-2 pt-1.5">
+            <button onclick="submitNewEntry(false)" class="py-2.5 rounded-xl btn-3d btn-green text-white font-extrabold text-xs min-h-[48px]">💾 Save Draft</button>
+            <button onclick="submitNewEntry(true)" class="py-2.5 rounded-xl btn-3d btn-blue text-white font-extrabold text-xs min-h-[48px]">🧮 Edit & Calculate</button>
           </div>
         </div>
       `, 'max-w-full', true);
@@ -3879,6 +3879,9 @@
       const detectedIso = parseBengaliDateFromText(rawText, lastScanDraftForm?.date || todayISO());
       lastScanPayload = { rawText, entries: rawEntries };
       scanRawTextVisible = false;
+      scanPhotoVisible = false;
+      scanPhotoDataUrl = fetchLastScanPhotoDataUrl();
+      resetScanPhotoZoom();
       scanReviewQueue = rawEntries.map((e, i) => ({
         _qid: `sq_${Date.now()}_${i}`,
         date: /^\d{4}-\d{2}-\d{2}$/.test(String(e?.date || '').trim()) ? String(e.date).trim() : detectedIso,
@@ -3919,10 +3922,98 @@
       openScanReviewModal(newIdx);
     }
 
-    function toggleScanRawText() {
+    let scanPhotoVisible = false;
+    let scanPhotoDataUrl = '';
+    let scanZoomState = { scale: 1, tx: 0, ty: 0, dragging: false, startX: 0, startY: 0, startTx: 0, startTy: 0, pinchDist: 0, pinchScale: 1 };
+
+    function fetchLastScanPhotoDataUrl() {
+      try {
+        if (window.AgroTracScanner && typeof window.AgroTracScanner.getLastScanPreviewDataUrl === 'function') {
+          return String(window.AgroTracScanner.getLastScanPreviewDataUrl() || '');
+        }
+      } catch {}
+      return '';
+    }
+
+    function applyScanPhotoTransform() {
+      const img = document.getElementById('sr-photo-img');
+      if (!img) return;
+      const z = scanZoomState;
+      img.style.transform = `translate(${z.tx}px, ${z.ty}px) scale(${z.scale})`;
+      const lbl = document.getElementById('sr-zoom-lbl');
+      if (lbl) lbl.textContent = Math.round(z.scale * 100) + '%';
+    }
+
+    function adjustScanPhotoZoom(delta) {
+      const z = scanZoomState;
+      z.scale = Math.max(1, Math.min(5, Number((z.scale + delta).toFixed(2))));
+      if (z.scale <= 1.01) { z.scale = 1; z.tx = 0; z.ty = 0; }
+      applyScanPhotoTransform();
+    }
+
+    function resetScanPhotoZoom() {
+      scanZoomState.scale = 1;
+      scanZoomState.tx = 0;
+      scanZoomState.ty = 0;
+      applyScanPhotoTransform();
+    }
+
+    function bindScanPhotoGestures() {
+      const wrap = document.getElementById('sr-photo-wrap');
+      if (!wrap || wrap._zoomBound) return;
+      wrap._zoomBound = true;
+      const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      wrap.addEventListener('touchstart', (ev) => {
+        if (ev.touches.length === 2) {
+          ev.preventDefault();
+          scanZoomState.pinchDist = touchDist(ev.touches[0], ev.touches[1]);
+          scanZoomState.pinchScale = scanZoomState.scale;
+          scanZoomState.dragging = false;
+        } else if (ev.touches.length === 1 && scanZoomState.scale > 1) {
+          scanZoomState.dragging = true;
+          scanZoomState.startX = ev.touches[0].clientX;
+          scanZoomState.startY = ev.touches[0].clientY;
+          scanZoomState.startTx = scanZoomState.tx;
+          scanZoomState.startTy = scanZoomState.ty;
+        }
+      }, { passive: false });
+      wrap.addEventListener('touchmove', (ev) => {
+        if (ev.touches.length === 2 && scanZoomState.pinchDist > 0) {
+          ev.preventDefault();
+          const ratio = touchDist(ev.touches[0], ev.touches[1]) / scanZoomState.pinchDist;
+          scanZoomState.scale = Math.max(1, Math.min(5, scanZoomState.pinchScale * ratio));
+          if (scanZoomState.scale <= 1.01) { scanZoomState.scale = 1; scanZoomState.tx = 0; scanZoomState.ty = 0; }
+          applyScanPhotoTransform();
+        } else if (ev.touches.length === 1 && scanZoomState.dragging) {
+          ev.preventDefault();
+          scanZoomState.tx = scanZoomState.startTx + (ev.touches[0].clientX - scanZoomState.startX);
+          scanZoomState.ty = scanZoomState.startTy + (ev.touches[0].clientY - scanZoomState.startY);
+          applyScanPhotoTransform();
+        }
+      }, { passive: false });
+      wrap.addEventListener('touchend', () => {
+        scanZoomState.dragging = false;
+        scanZoomState.pinchDist = 0;
+      });
+    }
+
+    function toggleScanPhotoPreview() {
       syncCurrentScanTabDraft();
-      scanRawTextVisible = !scanRawTextVisible;
+      if (!scanPhotoVisible) {
+        const fresh = fetchLastScanPhotoDataUrl();
+        if (fresh) scanPhotoDataUrl = fresh;
+        if (!scanPhotoDataUrl) {
+          showToast(state.lang === 'bn' ? 'এই স্ক্যানের ছবি পাওয়া যায়নি।' : 'Scanned photo is not available.');
+          return;
+        }
+        resetScanPhotoZoom();
+      }
+      scanPhotoVisible = !scanPhotoVisible;
       openScanReviewModal(scanReviewActiveIdx);
+    }
+
+    function toggleScanRawText() {
+      toggleScanPhotoPreview();
     }
 
     function applyCurrentScanDateToAll() {
@@ -3959,59 +4050,76 @@
       const e = scanReviewQueue[idx];
 
       const rowSelectorHtml = `
-        <div class="space-y-1.5">
+        <div class="space-y-1">
           <div class="flex items-center justify-between gap-2">
-            <div class="text-[11px] font-extrabold text-emerald-800">${bn ? `${toBnNum(unsavedIndexes.length)}টি নাম বাকি আছে:` : `${unsavedIndexes.length} remaining:`}</div>
-            <button type="button" onclick="toggleScanRawText()" class="text-[10px] font-extrabold text-amber-800 underline min-h-[36px] px-2">${scanRawTextVisible ? (bn ? 'পড়া লেখা লুকান' : 'Hide raw text') : (bn ? '📄 পড়া লেখা দেখুন' : '📄 View raw text')}</button>
+            <div class="text-[11px] font-extrabold text-emerald-800">${bn ? `${toBnNum(unsavedIndexes.length)}টি নাম বাকি:` : `${unsavedIndexes.length} remaining:`}</div>
+            <button id="btn-sr-toggle-photo" type="button" onclick="toggleScanPhotoPreview()" class="text-[11px] font-extrabold text-blue-700 underline px-1.5 py-0.5">${scanPhotoVisible ? (bn ? '🙈 ছবি লুকান' : '🙈 Hide Photo') : (bn ? '🖼️ ছবি দেখুন' : '🖼️ View Photo')}</button>
           </div>
-          <div class="flex flex-wrap gap-1.5">
+          <div class="flex flex-wrap gap-1">
             ${unsavedIndexes.map(i => {
               const row = scanReviewQueue[i];
               const active = i === idx;
               const rawLbl = String(row?.name || '').trim() || (bn ? `লাইন ${toBnNum(i + 1)}` : `Row ${i + 1}`);
-              return `<button id="sr-tab-${i}" type="button" onclick="switchScanReviewTab(${i})" class="px-3 py-2 rounded-xl text-xs font-extrabold border-2 min-h-[44px] ${active ? 'bg-emerald-600 text-white border-emerald-700 shadow' : 'bg-white text-slate-700 border-slate-300'}">${escapeHtml(displayText(rawLbl))}</button>`;
+              return `<button id="sr-tab-${i}" type="button" onclick="switchScanReviewTab(${i})" class="px-2 py-1 rounded-lg text-[11px] font-extrabold border leading-tight ${active ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm' : 'bg-white text-slate-700 border-slate-300'}">${escapeHtml(displayText(rawLbl))}</button>`;
             }).join('')}
           </div>
         </div>
       `;
 
-      openModal(`
-        <div class="flex items-center justify-between pb-2 mb-2 border-b gap-2">
-          <h3 class="text-sm sm:text-base font-extrabold text-emerald-800 truncate">✅ ${bn ? 'স্ক্যান করা নাম এডিট ও সেভ' : 'Edit & Save Scanned Entries'}</h3>
-          <button type="button" onclick="restoreNewEntryFormWithData(lastScanDraftForm)" aria-label="Close" class="min-w-[48px] min-h-[48px] text-slate-400 hover:text-slate-700 font-bold text-lg flex items-center justify-center">✕</button>
+      const photoPanelHtml = (scanPhotoVisible && scanPhotoDataUrl) ? `
+        <div class="rounded-xl bg-slate-900 border border-slate-700 overflow-hidden">
+          <div class="flex items-center justify-between px-2 py-1 bg-slate-800 text-white text-[10px] font-bold">
+            <span>🔍 ${bn ? '২ আঙুলে টেনে জুম করুন' : 'Pinch or tap to zoom'}</span>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="adjustScanPhotoZoom(-0.5)" aria-label="Zoom out" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs font-extrabold">−</button>
+              <span id="sr-zoom-lbl" class="min-w-[34px] text-center">${Math.round(scanZoomState.scale * 100)}%</span>
+              <button type="button" onclick="adjustScanPhotoZoom(0.5)" aria-label="Zoom in" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs font-extrabold">+</button>
+              <button type="button" onclick="resetScanPhotoZoom()" aria-label="Reset zoom" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs font-extrabold">↺</button>
+            </div>
+          </div>
+          <div id="sr-photo-wrap" class="w-full h-[230px] overflow-hidden flex items-center justify-center bg-black touch-none select-none">
+            <img id="sr-photo-img" src="${scanPhotoDataUrl}" alt="${bn ? 'স্ক্যান করা ছবি' : 'Scanned photo'}" draggable="false"
+              style="max-width:100%; max-height:100%; object-fit:contain; transform-origin:center center; transform:translate(${scanZoomState.tx}px, ${scanZoomState.ty}px) scale(${scanZoomState.scale});" />
+          </div>
         </div>
-        <div class="space-y-2.5 text-xs pb-36">
+      ` : '';
+
+      openModal(`
+        <div class="flex items-center justify-between pb-1.5 mb-2 border-b gap-2">
+          <h3 class="text-sm font-extrabold text-emerald-800 truncate">✅ ${bn ? 'স্ক্যান করা নাম এডিট ও সেভ' : 'Edit & Save Scanned Entries'}</h3>
+          <button type="button" onclick="restoreNewEntryFormWithData(lastScanDraftForm)" aria-label="Close" class="bg-transparent border-0 p-0 text-slate-400 hover:text-slate-700 font-bold text-lg flex items-center justify-center min-w-[40px] min-h-[40px]">✕</button>
+        </div>
+        <div class="space-y-1.5 text-xs pb-44">
           ${rowSelectorHtml}
-          ${scanRawTextVisible ? `
-          <div class="p-2 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
-            <label class="font-extrabold text-amber-900 text-[11px]">${bn ? 'ছবিতে পড়া পুরো লেখা:' : 'Full Text Read:'}</label>
-            <textarea id="sr-raw" rows="3" oninput="syncCurrentScanTabDraft()" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-semibold">${escapeHtml(lastScanPayload?.rawText || '')}</textarea>
-          </div>` : ''}
+          ${photoPanelHtml}
           <div>
             <div class="flex items-center justify-between gap-2">
               <label class="font-bold text-slate-700">${bn ? 'তারিখ' : 'Date'}</label>
-              ${unsavedIndexes.length > 1 ? `<button type="button" onclick="applyCurrentScanDateToAll()" class="text-[10px] font-extrabold text-blue-700 underline min-h-[32px] px-1">${bn ? 'সবগুলোতে এই তারিখ বসান' : 'Apply date to all'}</button>` : ''}
+              ${unsavedIndexes.length > 1 ? `<button type="button" onclick="applyCurrentScanDateToAll()" class="text-[10px] font-extrabold text-blue-700 underline px-1">${bn ? 'সবগুলোতে এই তারিখ বসান' : 'Apply date to all'}</button>` : ''}
             </div>
-            ${renderDatePickerButton('sr-date', e.date, 'w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold', 'syncCurrentScanTabDraft();')}
+            ${renderDatePickerButton('sr-date', e.date, 'w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold', 'syncCurrentScanTabDraft();')}
           </div>
           <div>
             <label class="font-bold text-slate-700">${bn ? 'গ্রাহকের নাম' : 'Customer Name'} <span class="text-rose-600">*</span></label>
-            <input id="sr-name" type="text" value="${escapeHtml(displayText(e.name))}" oninput="syncCurrentScanTabDraft()" onblur="autoConvertInputToBangla(this); syncCurrentScanTabDraft();" placeholder="${bn ? 'গ্রাহকের নাম' : 'Customer name'}" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
+            <input id="sr-name" type="text" value="${escapeHtml(displayText(e.name))}" oninput="syncCurrentScanTabDraft()" onblur="autoConvertInputToBangla(this); syncCurrentScanTabDraft();" placeholder="${bn ? 'গ্রাহকের নাম' : 'Customer name'}" class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
           </div>
           <div>
             <label class="font-bold text-slate-700">${bn ? 'জমির নাম' : 'Land Name'}</label>
-            <input id="sr-land" type="text" value="${escapeHtml(displayText(e.landName))}" oninput="syncCurrentScanTabDraft()" onblur="autoConvertInputToBangla(this); syncCurrentScanTabDraft();" placeholder="${bn ? 'যেমন: বড় জমি' : 'Land name'}" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
+            <input id="sr-land" type="text" value="${escapeHtml(displayText(e.landName))}" oninput="syncCurrentScanTabDraft()" onblur="autoConvertInputToBangla(this); syncCurrentScanTabDraft();" placeholder="${bn ? 'যেমন: বড় জমি' : 'Land name'}" class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
           </div>
           <div>
             <label class="font-bold text-slate-700">${bn ? 'ড্রাইভার সময় (মিনিট)' : 'Driver Time (Min)'} <span class="text-rose-600">*</span></label>
-            <input id="sr-dmin" type="number" min="0" step="any" value="${escapeHtml(e.driverMin)}" oninput="syncCurrentScanTabDraft()" placeholder="0" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+            <input id="sr-dmin" type="number" min="0" step="any" value="${escapeHtml(e.driverMin)}" oninput="syncCurrentScanTabDraft()" placeholder="0" class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
           </div>
-          <div class="grid grid-cols-2 gap-2 pt-2">
-            <button type="button" onclick="startHandwrittenScan(lastScanSource)" class="py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xs min-h-[48px]">📷 ${bn ? 'আবার ছবি' : 'Rescan'}</button>
-            <button id="btn-sr-save" type="button" onclick="saveCurrentScanTabEntry()" class="py-3 rounded-xl btn-3d btn-green text-white font-extrabold text-xs min-h-[48px]">💾 ${bn ? 'সেভ করুন' : 'Save Entry'}</button>
+          <div class="grid grid-cols-2 gap-2 pt-1.5">
+            <button type="button" onclick="startHandwrittenScan(lastScanSource)" class="py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xs min-h-[48px]">📷 ${bn ? 'আবার ছবি' : 'Rescan'}</button>
+            <button id="btn-sr-save" type="button" onclick="saveCurrentScanTabEntry()" class="py-2.5 rounded-xl btn-3d btn-green text-white font-extrabold text-xs min-h-[48px]">💾 ${bn ? 'সেভ করুন' : 'Save Entry'}</button>
           </div>
         </div>
       `, 'max-w-lg', true);
+      if (scanPhotoVisible && scanPhotoDataUrl) {
+        setTimeout(() => bindScanPhotoGestures(), 10);
+      }
     }
 
     function openScanDuplicateAlertModal(existingCid, tabIdx) {
@@ -4067,6 +4175,8 @@
         showToast(bn ? `✅ "${displayText(c.name)}"-এ যোগ হয়েছে! বাকি ${toBnNum(scanReviewQueue.filter(r => !r.saved).length)}টি।` : `✅ Added to "${displayText(c.name)}"!`);
         openScanReviewModal(nextIdx);
       } else {
+        scanPhotoVisible = false; scanPhotoDataUrl = '';
+        try { window.AgroTracScanner?.clearScanPreview?.(); } catch {}
         showToast(bn ? '🎉 সব এন্ট্রি সেভ হয়ে গেছে!' : '🎉 All scanned entries saved!');
         navCloseAll();
       }
@@ -4121,6 +4231,8 @@
         showToast(bn ? `✅ "${displayText(name)}" সেভ হয়েছে! বাকি ${toBnNum(scanReviewQueue.filter(r => !r.saved).length)}টি।` : `✅ Saved "${displayText(name)}"!`);
         openScanReviewModal(nextIdx);
       } else {
+        scanPhotoVisible = false; scanPhotoDataUrl = '';
+        try { window.AgroTracScanner?.clearScanPreview?.(); } catch {}
         showToast(bn ? '🎉 সব এন্ট্রি সেভ হয়ে গেছে!' : '🎉 All scanned entries saved!');
         navCloseAll();
       }

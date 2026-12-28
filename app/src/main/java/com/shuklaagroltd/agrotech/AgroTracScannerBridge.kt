@@ -67,6 +67,7 @@ class AgroTracScannerBridge(
   }
   @Volatile private var activeScanJob: Job? = null
   @Volatile private var activeTestJob: Job? = null
+  @Volatile private var lastScanPreviewDataUrl: String = ""
 
   private val scanSchema = Schema.obj(
     properties = mapOf(
@@ -203,6 +204,14 @@ class AgroTracScannerBridge(
     activeScanJob = null
   }
 
+  @JavascriptInterface
+  fun getLastScanPreviewDataUrl(): String = lastScanPreviewDataUrl
+
+  @JavascriptInterface
+  fun clearScanPreview() {
+    lastScanPreviewDataUrl = ""
+  }
+
   fun processImageUri(uri: Uri) {
     activeScanJob?.cancel()
     activeScanJob = scope.launch {
@@ -216,6 +225,7 @@ class AgroTracScannerBridge(
           return@launch
         }
         val (bitmap, jpegBytes) = prepared
+        lastScanPreviewDataUrl = "data:image/jpeg;base64," + Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
         try {
           val userKey = getSavedUserApiKey()
           notifyProgress(if (userKey.isNotEmpty()) "reading_user_key" else "reading")
