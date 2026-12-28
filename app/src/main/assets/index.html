@@ -687,7 +687,16 @@
       const lahiriAyanamsa = 23.853 + (n / 365.25) * 0.013969;
       return ((tropicalLon - lahiriAyanamsa) % 360 + 360) % 360;
     }
-    function computeWestBengalBanglaDate(gy, gm, gd) {
+    function getWestBengalBanglaDateParts(iso) {
+      const s = String(iso || todayISO()).trim().slice(0, 10);
+      const parts = s.split('-');
+      if (parts.length !== 3) return null;
+      const gy = Number(parts[0]), gm = Number(parts[1]), gd = Number(parts[2]);
+      if (!(gy > 1900 && gm >= 1 && gm <= 12 && gd >= 1 && gd <= 31)) return null;
+      const raw = computeWestBengalBanglaDateObj(gy, gm, gd);
+      return { ...raw, gy, gm, gd };
+    }
+    function computeWestBengalBanglaDateObj(gy, gm, gd) {
       const sid = getSiderealSunLongitudeAtIstSunrise(gy, gm, gd);
       const bm = Math.floor(sid / 30);
       let dayCount = 1;
@@ -699,7 +708,82 @@
         else break;
       }
       const by = (gm <= 4 && bm >= 8) ? (gy - 594) : (gy - 593);
-      return `${toBnNum(dayCount)} ${BN_MONTHS[bm]} ${toBnNum(String(by).slice(-2))}`;
+      return { by, bm, bd: dayCount };
+    }
+    function findWestBengalMonthStartUtc(by, bm) {
+      const targetGy = bm <= 8 ? (by + 593) : (by + 594);
+      const approxGm = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3][bm] || 4;
+      const centerUtc = Date.UTC(targetGy, approxGm - 1, 15);
+      for (let offset = -12; offset <= 12; offset++) {
+        const ms = centerUtc + offset * 86400000;
+        const d = new Date(ms);
+        const curBm = Math.floor(getSiderealSunLongitudeAtIstSunrise(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()) / 30);
+        if (curBm === bm) {
+          const prev = new Date(ms - 86400000);
+          const prevBm = Math.floor(getSiderealSunLongitudeAtIstSunrise(prev.getUTCFullYear(), prev.getUTCMonth() + 1, prev.getUTCDate()) / 30);
+          if (prevBm !== bm) return ms;
+        }
+      }
+      return centerUtc;
+    }
+    function getWestBengalMonthLength(by, bm) {
+      const startMs = findWestBengalMonthStartUtc(by, bm);
+      const nextBy = bm === 11 ? by + 1 : by;
+      const nextBm = bm === 11 ? 0 : bm + 1;
+      const nextStartMs = findWestBengalMonthStartUtc(nextBy, nextBm);
+      const len = Math.round((nextStartMs - startMs) / 86400000);
+      return (len >= 28 && len <= 33) ? len : 30;
+    }
+    function banglaToGregorianISO(by, bm, bd) {
+      const safeBy = Number(by) || (new Date().getFullYear() - 593);
+      const safeBm = Math.max(0, Math.min(11, Number(bm) || 0));
+      const maxD = getWestBengalMonthLength(safeBy, safeBm);
+      const safeBd = Math.max(1, Math.min(maxD, Number(bd) || 1));
+      const ms = findWestBengalMonthStartUtc(safeBy, safeBm) + (safeBd - 1) * 86400000;
+      const d = new Date(ms);
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(d.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+    function computeWestBengalBanglaDate(gy, gm, gd) {
+      const p = computeWestBengalBanglaDateObj(gy, gm, gd);
+      return `${toBnNum(p.bd)} ${BN_MONTHS[p.bm]} ${toBnNum(p.by)}`;
+    }
+    function parseBengaliDateFromText(rawText, fallbackIso) {
+      const baseIso = (/^\d{4}-\d{2}-\d{2}$/.test(String(fallbackIso || '').trim())) ? String(fallbackIso).trim() : todayISO();
+      const txt = toEnNum(String(rawText || ''));
+      if (!txt) return baseIso;
+      const monthAliases = [
+        ['বৈশাখ', 0], ['boishakh', 0], ['baishakh', 0],
+        ['জ্যৈষ্ঠ', 1], ['জৈষ্ঠ', 1], ['jyoishtha', 1], ['joishtho', 1], ['jaistha', 1],
+        ['আষাঢ়', 2], ['আষাঢ়', 2], ['asharh', 2], ['ashar', 2],
+        ['শ্রাবণ', 3], ['শ্রাবন', 3], ['sraban', 3], ['srabon', 3],
+        ['ভাদ্র', 4], ['bhadra', 4], ['bhadro', 4],
+        ['আশ্বিন', 5], ['ashwin', 5],
+        ['কার্তিক', 6], ['kartik', 6],
+        ['অগ্রহায়ণ', 7], ['অগ্রহায়ণ', 7], ['অগ্রহায়ন', 7], ['agrahayan', 7], ['ogrohayon', 7],
+        ['পৌষ', 8], ['poush', 8], ['posh', 8],
+        ['মাঘ', 9], ['magh', 9],
+        ['ফাল্গুন', 10], ['falgun', 10], ['fagun', 10],
+        ['চৈত্র', 11], ['chaitra', 11], ['choitro', 11]
+      ];
+      const baseParts = getWestBengalBanglaDateParts(baseIso);
+      const baseBy = baseParts ? baseParts.by : (new Date().getFullYear() - 593);
+      const lower = txt.toLowerCase();
+      for (const [alias, bm] of monthAliases) {
+        const esc = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`(\\d{1,2})\\s*${esc}(?:\\s*[,\\-\\/]?\\s*(\\d{4}))?`, 'i');
+        const m = lower.match(re);
+        if (m) {
+          const bd = Number(m[1]);
+          const yr = m[2] ? Number(m[2]) : baseBy;
+          if (bd >= 1 && bd <= 32) {
+            return banglaToGregorianISO(yr >= 1300 && yr <= 1600 ? yr : baseBy, bm, bd);
+          }
+        }
+      }
+      return baseIso;
     }
     function formatDate(iso, lang = state.lang) {
       if (!iso) return '-';
@@ -895,7 +979,9 @@
         'porishram': 'পরিশ্রম', 'poriman': 'পরিমাণ', 'poribar': 'পরিবার', 'porichoy': 'পরিচয়',
         'sontan': 'সন্তান', 'soman': 'সমান', 'somossa': 'সমস্যা', 'somosya': 'সমস্যা', 'somadhan': 'সমাধান',
         'bokul': 'বকুল', 'kodom': 'কদম', 'pobitro': 'পবিত্র', 'gobhir': 'গভীর', 'sohor': 'শহর',
-        'mohan': 'মহান', 'koti': 'কোটি', 'sona': 'সোনা', 'sonar': 'সোনার'
+        'mohan': 'মহান', 'koti': 'কোটি', 'sona': 'সোনা', 'sonar': 'সোনার',
+        'somnath': 'সোমনাথ', 'amal': 'আমল', 'omol': 'অমল', 'alok': 'অলোক', 'tarun': 'তরুণ',
+        'tapas': 'তাপস', 'nepal': 'নেপাল', 'barani': 'বরণী', 'shil': 'শীল', 'bera': 'বেরা'
       };
       // Consonant patterns (longest first)
       const consRules = [
@@ -1109,7 +1195,9 @@
         'হাজরা': 'Hazra', 'পাত্র': 'Patra', 'সাঁতরা': 'Santra', 'বিশ্বাস': 'Biswas',
         'মুখার্জি': 'Mukherjee', 'ব্যানার্জি': 'Banerjee', 'চ্যাটার্জি': 'Chatterjee',
         'রতন': 'Ratan', 'রাহুল': 'Rahul', 'রাজু': 'Raju', 'রাম': 'Ram', 'শ্যাম': 'Shyam',
-        'গোপাল': 'Gopal', 'বিমল': 'Bimal', 'কমল': 'Kamal', 'অমল': 'Amal', 'সুমন': 'Sumon',
+        'গোপাল': 'Gopal', 'বিমল': 'Bimal', 'কমল': 'Kamal', 'অমল': 'Amal', 'আমল': 'Amal', 'সুমন': 'Sumon',
+        'সোমনাথ': 'Somnath', 'অলোক': 'Alok', 'তরুণ': 'Tarun', 'তরুন': 'Tarun', 'নেপাল': 'Nepal',
+        'তাপস': 'Tapas', 'বরণী': 'Barani', 'শীল': 'Shil', 'তপন': 'Tapan',
         'সুজন': 'Sujon', 'তপস': 'Tapas', 'দীপক': 'Dipak', 'অশোক': 'Ashok', 'অনুপ': 'Anup',
         'শেখ': 'Sk', 'অ্যাগ্রোট্র্যাক': 'AgroTrac'
       };
@@ -1125,6 +1213,8 @@
         'ং':'ng','ঃ':'h','ঁ':'n',
         'া':'a','ি':'i','ী':'i','ু':'u','ূ':'u','ৃ':'ri','ে':'e','ৈ':'oi','ো':'o','ৌ':'ou','্':''
       };
+      const isBnCons = (ch) => /[ক-হড়ঢ়য়ড়ঢ়য়]/.test(ch || '');
+      const isBnMatraOrHasanta = (ch) => /[ািীুূৃেৈোৌ্]/.test(ch || '');
       return src.split(/(\s+)/).map(tok => {
         if (!tok || !/[\u0980-\u09FF]/.test(tok)) return tok;
         if (bnDict[tok]) return bnDict[tok];
@@ -1133,6 +1223,11 @@
           const ch = tok[i];
           if (Object.prototype.hasOwnProperty.call(charMap, ch)) {
             out += charMap[ch];
+            // Add inherent 'a' between consecutive Bengali consonants without hasanta/matra
+            const next = tok[i + 1] || '';
+            if (isBnCons(ch) && isBnCons(next) && !isBnMatraOrHasanta(next)) {
+              out += 'a';
+            }
           } else {
             out += ch;
           }
@@ -1143,11 +1238,18 @@
     function displayText(val) {
       const s = String(val ?? '');
       if (!s) return s;
-      return state.lang === 'en' ? transliterateToEnglish(s) : s;
+      return state.lang === 'en' ? transliterateToEnglish(s) : transliterateToBangla(s);
     }
     function normalizeTextForSave(val) {
       const trimmed = String(val ?? '').trim();
-      return state.lang === 'bn' ? transliterateToBangla(trimmed) : trimmed;
+      return transliterateToBangla(trimmed);
+    }
+    function autoConvertInputToBangla(el) {
+      if (!el || state.lang !== 'bn') return;
+      const cur = String(el.value || '');
+      if (!cur || !/[a-zA-Z]/.test(cur)) return;
+      const converted = transliterateToBangla(cur);
+      if (converted && converted !== cur) el.value = converted;
     }
     function fmtNumLang(n, lang) {
       const num = Number(n || 0);
@@ -2716,15 +2818,95 @@
       return set;
     }
     function renderDatePickerButton(id, value, extraClass = 'w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold', onSelectExpr = '') {
-      const iso = value || todayISO();
+      const iso = (/^\d{4}-\d{2}-\d{2}$/.test(String(value || '').trim())) ? String(value).trim() : todayISO();
       window._greenCalCallbacks[id] = onSelectExpr || '';
+      if (state.lang === 'bn') {
+        const bp = getWestBengalBanglaDateParts(iso) || { by: new Date().getFullYear() - 593, bm: 0, bd: 1 };
+        const maxD = getWestBengalMonthLength(bp.by, bp.bm);
+        const dayOpts = Array.from({ length: maxD }, (_, i) => {
+          const d = i + 1;
+          return `<option value="${d}" ${d === bp.bd ? 'selected' : ''}>${toBnNum(d)}</option>`;
+        }).join('');
+        const monthOpts = BN_MONTHS.map((mName, idx) =>
+          `<option value="${idx}" ${idx === bp.bm ? 'selected' : ''}>${mName}</option>`
+        ).join('');
+        const minY = Math.min(bp.by, 1430);
+        const maxY = Math.max(bp.by, 1436);
+        const yearOpts = [];
+        for (let y = minY; y <= maxY; y++) {
+          yearOpts.push(`<option value="${y}" ${y === bp.by ? 'selected' : ''}>${toBnNum(y)}</option>`);
+        }
+        return `
+          <div class="mt-1 space-y-1">
+            <input id="${id}" type="hidden" value="${escapeHtml(iso)}" />
+            <div class="grid grid-cols-12 gap-1.5">
+              <select id="${id}-bn-d" onchange="onBnDateDropdownChange('${id}')" aria-label="বাংলা তারিখ" class="col-span-3 px-1.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-extrabold text-slate-900 min-h-[46px]">${dayOpts}</select>
+              <select id="${id}-bn-m" onchange="onBnDateDropdownChange('${id}')" aria-label="বাংলা মাস" class="col-span-5 px-2 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-extrabold text-slate-900 min-h-[46px]">${monthOpts}</select>
+              <select id="${id}-bn-y" onchange="onBnDateDropdownChange('${id}')" aria-label="বাংলা সাল" class="col-span-4 px-1.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-extrabold text-slate-900 min-h-[46px]">${yearOpts.join('')}</select>
+            </div>
+            <div id="${id}-en-prev" class="text-[10px] font-bold text-slate-500 pl-0.5">ইংরেজি: ${escapeHtml(formatDate(iso, 'en'))}</div>
+          </div>
+        `;
+      }
       return `
         <input id="${id}" type="hidden" value="${escapeHtml(iso)}" />
         <button id="${id}-btn" type="button" onclick="openGreenCalendarPicker('${id}')" class="${extraClass} flex items-center justify-between gap-2 text-left hover:border-emerald-400 transition">
-          <span id="${id}-lbl" class="truncate">${escapeHtml(iso)}</span>
+          <span id="${id}-lbl" class="truncate">${escapeHtml(formatDate(iso, 'en'))}</span>
           <span class="text-sm shrink-0">📅</span>
         </button>
       `;
+    }
+    function onBnDateDropdownChange(id) {
+      const dEl = document.getElementById(id + '-bn-d');
+      const mEl = document.getElementById(id + '-bn-m');
+      const yEl = document.getElementById(id + '-bn-y');
+      const inp = document.getElementById(id);
+      if (!dEl || !mEl || !yEl || !inp) return;
+      const by = Number(yEl.value) || (new Date().getFullYear() - 593);
+      const bm = Math.max(0, Math.min(11, Number(mEl.value) || 0));
+      const maxD = getWestBengalMonthLength(by, bm);
+      let bd = Number(dEl.value) || 1;
+      if (bd > maxD) bd = maxD;
+      if (dEl.options && dEl.options.length !== maxD) {
+        dEl.innerHTML = Array.from({ length: maxD }, (_, i) => {
+          const d = i + 1;
+          return `<option value="${d}" ${d === bd ? 'selected' : ''}>${toBnNum(d)}</option>`;
+        }).join('');
+      }
+      dEl.value = String(bd);
+      const iso = banglaToGregorianISO(by, bm, bd);
+      inp.value = iso;
+      const enPrev = document.getElementById(id + '-en-prev');
+      if (enPrev) enPrev.textContent = 'ইংরেজি: ' + formatDate(iso, 'en');
+      const expr = (window._greenCalCallbacks && window._greenCalCallbacks[id]) ? window._greenCalCallbacks[id] : '';
+      if (expr) {
+        try { new Function('val', expr)(iso); } catch {}
+      }
+    }
+    function syncDatePickerDisplay(id, iso) {
+      const safe = (/^\d{4}-\d{2}-\d{2}$/.test(String(iso || '').trim())) ? String(iso).trim() : todayISO();
+      const inp = document.getElementById(id);
+      if (inp) inp.value = safe;
+      const lbl = document.getElementById(id + '-lbl');
+      if (lbl) lbl.textContent = formatDate(safe, state.lang);
+      const dEl = document.getElementById(id + '-bn-d');
+      const mEl = document.getElementById(id + '-bn-m');
+      const yEl = document.getElementById(id + '-bn-y');
+      if (dEl && mEl && yEl) {
+        const bp = getWestBengalBanglaDateParts(safe);
+        if (bp) {
+          const maxD = getWestBengalMonthLength(bp.by, bp.bm);
+          dEl.innerHTML = Array.from({ length: maxD }, (_, i) => {
+            const d = i + 1;
+            return `<option value="${d}" ${d === bp.bd ? 'selected' : ''}>${toBnNum(d)}</option>`;
+          }).join('');
+          yEl.value = String(bp.by);
+          mEl.value = String(bp.bm);
+          dEl.value = String(bp.bd);
+        }
+      }
+      const enPrev = document.getElementById(id + '-en-prev');
+      if (enPrev) enPrev.textContent = 'ইংরেজি: ' + formatDate(safe, 'en');
     }
     function openGreenCalendarPicker(inputId) {
       const inp = document.getElementById(inputId);
@@ -2750,7 +2932,7 @@
       const inp = document.getElementById(greenCalState.inputId);
       const lbl = document.getElementById(greenCalState.inputId + '-lbl');
       if (inp) inp.value = iso;
-      if (lbl) lbl.textContent = iso;
+      if (lbl) lbl.textContent = formatDate(iso, state.lang);
       const expr = greenCalState.onSelectExpr;
       closeGreenCalendar();
       if (expr) {
@@ -3321,21 +3503,15 @@
       navPush('new_entry', () => openNewEntryModal());
       const bn = state.lang === 'bn';
       openModal(`
-        <div class="flex items-center justify-between pb-2 mb-3 border-b">
-          <h3 class="text-base font-extrabold text-emerald-800">➕ ${bn ? 'নতুন এন্ট্রি' : 'New Entry'}</h3>
-          <button onclick="navBack()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-1">✕</button>
-        </div>
-        <div class="space-y-2.5 text-xs">
-          <div class="p-2 rounded-xl bg-sky-50 border border-sky-200 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-[11px] font-extrabold text-sky-900">⚡ ${bn ? 'হাতের লেখা ছবি থেকে অটো-এন্ট্রি (দ্রুত AI)' : 'Auto-fill from Handwritten Photo (Fast AI)'}</div>
-              <button type="button" onclick="openAiApiKeyModal()" class="text-[11px] font-extrabold px-3 py-1.5 rounded-lg bg-white border border-sky-300 text-sky-800 shrink-0 min-h-[48px]">${getAiKeyStatus().hasKey ? (bn ? '🔑 নিজের Key' : '🔑 My Key') : (bn ? '🔑 API Key' : '🔑 API Key')}</button>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="startHandwrittenScan('camera')" class="py-2.5 px-2 rounded-xl btn-3d btn-blue text-white font-extrabold text-xs flex items-center justify-center gap-1 min-h-[48px]">📷 ${bn ? 'ছবি তুলুন' : 'Camera Scan'}</button>
-              <button type="button" onclick="startHandwrittenScan('gallery')" class="py-2.5 px-2 rounded-xl bg-white hover:bg-sky-100 border-2 border-sky-400 text-sky-900 font-extrabold text-xs flex items-center justify-center gap-1 min-h-[48px]">🖼️ ${bn ? 'গ্যালারি ছবি' : 'Gallery Photo'}</button>
-            </div>
+        <div class="flex items-center justify-between pb-2 mb-2.5 border-b gap-2">
+          <h3 class="text-base font-extrabold text-emerald-800 truncate">➕ ${bn ? 'নতুন এন্ট্রি' : 'New Entry'}</h3>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="btn-ne-cam-icon" type="button" onclick="startHandwrittenScan('camera')" aria-label="${bn ? 'ছবি তুলুন' : 'Camera Scan'}" title="${bn ? 'ছবি তুলুন' : 'Camera Scan'}" class="min-w-[48px] min-h-[48px] rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xl flex items-center justify-center">📷</button>
+            <button id="btn-ne-gal-icon" type="button" onclick="startHandwrittenScan('gallery')" aria-label="${bn ? 'গ্যালারি ছবি' : 'Gallery Photo'}" title="${bn ? 'গ্যালারি ছবি' : 'Gallery Photo'}" class="min-w-[48px] min-h-[48px] rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xl flex items-center justify-center">🖼️</button>
+            <button onclick="navBack()" aria-label="Close" class="min-w-[48px] min-h-[48px] text-slate-400 hover:text-slate-700 font-bold text-lg flex items-center justify-center">✕</button>
           </div>
+        </div>
+        <div class="space-y-2.5 text-xs pb-36">
           <div>
             <div class="flex items-center justify-between">
               <label class="font-bold text-slate-700">${bn ? 'তারিখ' : 'Date'} <span class="text-rose-600">*</span></label>
@@ -3345,7 +3521,7 @@
           </div>
           <div>
             <label class="font-bold text-slate-700">${bn ? 'গ্রাহকের নাম' : 'Customer Name'} <span class="text-rose-600">*</span></label>
-            <input id="ne-name" type="text" onfocus="guardFolderOnNewEntryFocus(this)" onblur="checkDuplicateNameOnBlur(this.value)" placeholder="${bn ? 'গ্রাহকের নাম লিখুন' : 'Enter customer name'}" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
+            <input id="ne-name" type="text" onfocus="guardFolderOnNewEntryFocus(this)" onblur="autoConvertInputToBangla(this); checkDuplicateNameOnBlur(this.value)" placeholder="${bn ? 'গ্রাহকের নাম লিখুন' : 'Enter customer name'}" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
             <div id="ne-dup-warn" class="hidden mt-1 text-[11px] font-bold text-amber-700"></div>
           </div>
           <div>
@@ -3354,15 +3530,15 @@
           </div>
           <div>
             <label class="font-bold text-slate-700">${bn ? 'জমির নাম' : 'Land Name'}</label>
-            <input id="ne-land" type="text" onfocus="guardFolderOnNewEntryFocus(this)" placeholder="${bn ? 'যেমন: বড় জমি' : 'e.g. North Field'}" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
+            <input id="ne-land" type="text" onfocus="guardFolderOnNewEntryFocus(this)" onblur="autoConvertInputToBangla(this)" placeholder="${bn ? 'যেমন: বড় জমি' : 'e.g. North Field'}" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
           </div>
           <div>
             <label class="font-bold text-slate-700">${bn ? 'ড্রাইভার সময় (মিনিট)' : 'Driver Time (Min)'} <span class="text-rose-600">*</span></label>
             <input id="ne-dmin" type="number" min="0" step="any" onfocus="guardFolderOnNewEntryFocus(this)" placeholder="0" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
           </div>
           <div class="grid grid-cols-2 gap-2 pt-2">
-            <button onclick="submitNewEntry(false)" class="py-2.5 rounded-xl btn-3d btn-green text-white font-extrabold text-xs">💾 Save Draft</button>
-            <button onclick="submitNewEntry(true)" class="py-2.5 rounded-xl btn-3d btn-blue text-white font-extrabold text-xs">🧮 Edit & Calculate</button>
+            <button onclick="submitNewEntry(false)" class="py-3 rounded-xl btn-3d btn-green text-white font-extrabold text-xs min-h-[48px]">💾 Save Draft</button>
+            <button onclick="submitNewEntry(true)" class="py-3 rounded-xl btn-3d btn-blue text-white font-extrabold text-xs min-h-[48px]">🧮 Edit & Calculate</button>
           </div>
         </div>
       `, 'max-w-full', true);
@@ -3470,8 +3646,7 @@
         setV('ne-phone', data.phone || '');
         setV('ne-land', data.landName || '');
         setV('ne-dmin', data.driverMin || '');
-        const lbl = document.getElementById('ne-date-lbl');
-        if (lbl && data.date) lbl.textContent = data.date;
+        if (data.date) syncDatePickerDisplay('ne-date', data.date);
         const prev = document.getElementById('ne-date-prev');
         if (prev && data.date) prev.textContent = formatDate(data.date, state.lang);
         const nameEl = document.getElementById('ne-name');
@@ -3687,6 +3862,10 @@
       `, 'max-w-xs');
     };
 
+    let scanReviewQueue = [];
+    let scanReviewActiveIdx = 0;
+    let scanRawTextVisible = false;
+
     window.onAgroTracScanResult = function (jsonString) {
       let parsed = null;
       try {
@@ -3695,97 +3874,268 @@
         window.onAgroTracScanError('parse_error', state.lang === 'bn' ? 'প্রাপ্ত ডাটা বোঝা যায়নি। আবার চেষ্টা করুন।' : 'Invalid response format. Please retry.');
         return;
       }
-      lastScanPayload = {
-        rawText: String(parsed.rawText || ''),
-        entries: Array.isArray(parsed.entries) ? parsed.entries : []
-      };
+      const rawText = String(parsed.rawText || '');
+      const rawEntries = Array.isArray(parsed.entries) && parsed.entries.length > 0 ? parsed.entries : [{}];
+      const detectedIso = parseBengaliDateFromText(rawText, lastScanDraftForm?.date || todayISO());
+      lastScanPayload = { rawText, entries: rawEntries };
+      scanRawTextVisible = false;
+      scanReviewQueue = rawEntries.map((e, i) => ({
+        _qid: `sq_${Date.now()}_${i}`,
+        date: /^\d{4}-\d{2}-\d{2}$/.test(String(e?.date || '').trim()) ? String(e.date).trim() : detectedIso,
+        name: String(e?.name || '').trim(),
+        phone: toEnNum(String(e?.phone || '')).replace(/\D/g, '').slice(-10),
+        landName: String(e?.landName || '').trim(),
+        driverMin: Number(e?.driverMin || 0) > 0 ? String(Number(e.driverMin)) : '',
+        saved: false
+      }));
+      scanReviewActiveIdx = 0;
       openScanReviewModal(0);
     };
 
+    function syncCurrentScanTabDraft() {
+      const item = scanReviewQueue[scanReviewActiveIdx];
+      if (!item || item.saved) return;
+      const dEl = document.getElementById('sr-date');
+      const nEl = document.getElementById('sr-name');
+      const lEl = document.getElementById('sr-land');
+      const mEl = document.getElementById('sr-dmin');
+      const rEl = document.getElementById('sr-raw');
+      if (dEl && /^\d{4}-\d{2}-\d{2}$/.test(String(dEl.value || '').trim())) item.date = String(dEl.value).trim();
+      if (nEl) item.name = nEl.value;
+      if (lEl) item.landName = lEl.value;
+      if (mEl) item.driverMin = mEl.value;
+      if (rEl && lastScanPayload) lastScanPayload.rawText = rEl.value;
+      // Live update active tab button text
+      const tabBtn = document.getElementById(`sr-tab-${scanReviewActiveIdx}`);
+      if (tabBtn && nEl) {
+        const bn = state.lang === 'bn';
+        const lbl = String(nEl.value || '').trim() || (bn ? `লাইন ${toBnNum(scanReviewActiveIdx + 1)}` : `Row ${scanReviewActiveIdx + 1}`);
+        tabBtn.textContent = displayText(lbl);
+      }
+    }
+
+    function switchScanReviewTab(newIdx) {
+      syncCurrentScanTabDraft();
+      openScanReviewModal(newIdx);
+    }
+
+    function toggleScanRawText() {
+      syncCurrentScanTabDraft();
+      scanRawTextVisible = !scanRawTextVisible;
+      openScanReviewModal(scanReviewActiveIdx);
+    }
+
+    function applyCurrentScanDateToAll() {
+      syncCurrentScanTabDraft();
+      const item = scanReviewQueue[scanReviewActiveIdx];
+      if (!item) return;
+      scanReviewQueue.forEach(row => { if (!row.saved) row.date = item.date; });
+      const bn = state.lang === 'bn';
+      showToast(bn ? `✅ বাকি সব নামে ${formatDate(item.date, 'bn')} তারিখ বসেছে!` : `✅ Applied ${formatDate(item.date, 'en')} to all remaining!`);
+    }
+
     function openScanReviewModal(selectedIdx = 0) {
       const bn = state.lang === 'bn';
-      const data = lastScanPayload || { rawText: '', entries: [] };
-      const entries = data.entries.length > 0 ? data.entries : [{}];
-      const idx = Math.max(0, Math.min(selectedIdx, entries.length - 1));
-      const e = entries[idx] || {};
+      if (!Array.isArray(scanReviewQueue) || scanReviewQueue.length === 0) {
+        const rawEntries = lastScanPayload?.entries?.length ? lastScanPayload.entries : [{}];
+        scanReviewQueue = rawEntries.map((e, i) => ({
+          _qid: `sq_${Date.now()}_${i}`,
+          date: /^\d{4}-\d{2}-\d{2}$/.test(String(e?.date || '').trim()) ? String(e.date).trim() : (lastScanDraftForm?.date || todayISO()),
+          name: String(e?.name || '').trim(),
+          phone: toEnNum(String(e?.phone || '')).replace(/\D/g, '').slice(-10),
+          landName: String(e?.landName || '').trim(),
+          driverMin: Number(e?.driverMin || 0) > 0 ? String(Number(e.driverMin)) : '',
+          saved: false
+        }));
+      }
+      const unsavedIndexes = scanReviewQueue.map((r, i) => (!r.saved ? i : -1)).filter(i => i >= 0);
+      if (unsavedIndexes.length === 0) {
+        showToast(bn ? '🎉 সব এন্ট্রি সেভ হয়ে গেছে!' : '🎉 All scanned entries saved!');
+        navCloseAll();
+        return;
+      }
+      const idx = unsavedIndexes.includes(selectedIdx) ? selectedIdx : unsavedIndexes[0];
+      scanReviewActiveIdx = idx;
+      const e = scanReviewQueue[idx];
 
-      const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(String(e.date || '').trim()) ? String(e.date).trim() : (lastScanDraftForm?.date || todayISO());
-      const cleanName = String(e.name || '').trim();
-      const cleanPhone = toEnNum(String(e.phone || '')).replace(/\D/g, '').slice(-10);
-      const cleanLand = String(e.landName || '').trim();
-      const cleanMin = Number(e.driverMin || 0) > 0 ? String(Number(e.driverMin)) : '';
-
-      const rowSelectorHtml = entries.length > 1 ? `
-        <div class="space-y-1">
-          <div class="text-[11px] font-extrabold text-emerald-800">${bn ? `ছবিতে ${toBnNum(entries.length)}টি এন্ট্রি পাওয়া গেছে — যেটি বসাতে চান বেছে নিন:` : `Found ${entries.length} entries — pick one to fill:`}</div>
+      const rowSelectorHtml = `
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[11px] font-extrabold text-emerald-800">${bn ? `${toBnNum(unsavedIndexes.length)}টি নাম বাকি আছে:` : `${unsavedIndexes.length} remaining:`}</div>
+            <button type="button" onclick="toggleScanRawText()" class="text-[10px] font-extrabold text-amber-800 underline min-h-[36px] px-2">${scanRawTextVisible ? (bn ? 'পড়া লেখা লুকান' : 'Hide raw text') : (bn ? '📄 পড়া লেখা দেখুন' : '📄 View raw text')}</button>
+          </div>
           <div class="flex flex-wrap gap-1.5">
-            ${entries.map((row, i) => {
+            ${unsavedIndexes.map(i => {
+              const row = scanReviewQueue[i];
               const active = i === idx;
-              const lbl = String(row?.name || '').trim() || (bn ? `লাইন ${toBnNum(i + 1)}` : `Row ${i + 1}`);
-              return `<button type="button" onclick="openScanReviewModal(${i})" class="px-3 py-2 rounded-xl text-xs font-extrabold border-2 min-h-[44px] ${active ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white text-slate-700 border-slate-300'}">${escapeHtml(lbl)}</button>`;
+              const rawLbl = String(row?.name || '').trim() || (bn ? `লাইন ${toBnNum(i + 1)}` : `Row ${i + 1}`);
+              return `<button id="sr-tab-${i}" type="button" onclick="switchScanReviewTab(${i})" class="px-3 py-2 rounded-xl text-xs font-extrabold border-2 min-h-[44px] ${active ? 'bg-emerald-600 text-white border-emerald-700 shadow' : 'bg-white text-slate-700 border-slate-300'}">${escapeHtml(displayText(rawLbl))}</button>`;
             }).join('')}
           </div>
         </div>
-      ` : '';
+      `;
 
       openModal(`
-        <div class="flex items-center justify-between pb-2 mb-2.5 border-b">
-          <h3 class="text-base font-extrabold text-emerald-800">✅ ${bn ? 'পড়া লেখা যাচাই ও ঠিক করুন' : 'Review & Edit Scanned Text'}</h3>
-          <button type="button" onclick="restoreNewEntryFormWithData(lastScanDraftForm)" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 min-h-[44px]">✕</button>
+        <div class="flex items-center justify-between pb-2 mb-2 border-b gap-2">
+          <h3 class="text-sm sm:text-base font-extrabold text-emerald-800 truncate">✅ ${bn ? 'স্ক্যান করা নাম এডিট ও সেভ' : 'Edit & Save Scanned Entries'}</h3>
+          <button type="button" onclick="restoreNewEntryFormWithData(lastScanDraftForm)" aria-label="Close" class="min-w-[48px] min-h-[48px] text-slate-400 hover:text-slate-700 font-bold text-lg flex items-center justify-center">✕</button>
         </div>
-        <div class="space-y-2.5 text-xs">
+        <div class="space-y-2.5 text-xs pb-36">
           ${rowSelectorHtml}
-          <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
-            <label class="font-extrabold text-amber-900">${bn ? 'ছবিতে যা লেখা পাওয়া গেছে (চাইলে ঠিক করুন):' : 'Full Text Read (editable):'}</label>
-            <textarea id="sr-raw" rows="3" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-semibold">${escapeHtml(data.rawText)}</textarea>
-          </div>
-          <div class="grid grid-cols-1 gap-2">
-            <div>
+          ${scanRawTextVisible ? `
+          <div class="p-2 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
+            <label class="font-extrabold text-amber-900 text-[11px]">${bn ? 'ছবিতে পড়া পুরো লেখা:' : 'Full Text Read:'}</label>
+            <textarea id="sr-raw" rows="3" oninput="syncCurrentScanTabDraft()" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-semibold">${escapeHtml(lastScanPayload?.rawText || '')}</textarea>
+          </div>` : ''}
+          <div>
+            <div class="flex items-center justify-between gap-2">
               <label class="font-bold text-slate-700">${bn ? 'তারিখ' : 'Date'}</label>
-              <input id="sr-date" type="date" value="${escapeHtml(cleanDate)}" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" />
+              ${unsavedIndexes.length > 1 ? `<button type="button" onclick="applyCurrentScanDateToAll()" class="text-[10px] font-extrabold text-blue-700 underline min-h-[32px] px-1">${bn ? 'সবগুলোতে এই তারিখ বসান' : 'Apply date to all'}</button>` : ''}
             </div>
-            <div>
-              <label class="font-bold text-slate-700">${bn ? 'গ্রাহকের নাম (বানান ঠিক করতে পারবেন)' : 'Customer Name (editable)'}</label>
-              <input id="sr-name" type="text" value="${escapeHtml(cleanName)}" placeholder="${bn ? 'গ্রাহকের নাম' : 'Customer name'}" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
-            </div>
-            <div>
-              <label class="font-bold text-slate-700">${bn ? 'মোবাইল নম্বর (১০ সংখ্যা)' : 'Mobile No (10 digits)'}</label>
-              <input id="sr-phone" type="tel" maxlength="10" inputmode="numeric" value="${escapeHtml(cleanPhone)}" placeholder="10 digit mobile" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
-            </div>
-            <div>
-              <label class="font-bold text-slate-700">${bn ? 'জমির নাম' : 'Land Name'}</label>
-              <input id="sr-land" type="text" value="${escapeHtml(cleanLand)}" placeholder="${bn ? 'যেমন: বড় জমি' : 'Land name'}" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
-            </div>
-            <div>
-              <label class="font-bold text-slate-700">${bn ? 'ড্রাইভার সময় (মিনিট)' : 'Driver Time (Min)'}</label>
-              <input id="sr-dmin" type="number" min="0" step="any" value="${escapeHtml(cleanMin)}" placeholder="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 font-bold" />
-            </div>
+            ${renderDatePickerButton('sr-date', e.date, 'w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold', 'syncCurrentScanTabDraft();')}
+          </div>
+          <div>
+            <label class="font-bold text-slate-700">${bn ? 'গ্রাহকের নাম' : 'Customer Name'} <span class="text-rose-600">*</span></label>
+            <input id="sr-name" type="text" value="${escapeHtml(displayText(e.name))}" oninput="syncCurrentScanTabDraft()" onblur="autoConvertInputToBangla(this); syncCurrentScanTabDraft();" placeholder="${bn ? 'গ্রাহকের নাম' : 'Customer name'}" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700">${bn ? 'জমির নাম' : 'Land Name'}</label>
+            <input id="sr-land" type="text" value="${escapeHtml(displayText(e.landName))}" oninput="syncCurrentScanTabDraft()" onblur="autoConvertInputToBangla(this); syncCurrentScanTabDraft();" placeholder="${bn ? 'যেমন: বড় জমি' : 'Land name'}" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700">${bn ? 'ড্রাইভার সময় (মিনিট)' : 'Driver Time (Min)'} <span class="text-rose-600">*</span></label>
+            <input id="sr-dmin" type="number" min="0" step="any" value="${escapeHtml(e.driverMin)}" oninput="syncCurrentScanTabDraft()" placeholder="0" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
           </div>
           <div class="grid grid-cols-2 gap-2 pt-2">
-            <button type="button" onclick="startHandwrittenScan(lastScanSource)" class="py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xs min-h-[48px]">📷 ${bn ? 'আবার ছবি দিন' : 'Rescan'}</button>
-            <button type="button" onclick="applyScannedDataToNewEntry()" class="py-2.5 rounded-xl btn-3d btn-green text-white font-extrabold text-xs min-h-[48px]">✅ ${bn ? 'New Entry-তে বসান' : 'Fill New Entry'}</button>
+            <button type="button" onclick="startHandwrittenScan(lastScanSource)" class="py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xs min-h-[48px]">📷 ${bn ? 'আবার ছবি' : 'Rescan'}</button>
+            <button id="btn-sr-save" type="button" onclick="saveCurrentScanTabEntry()" class="py-3 rounded-xl btn-3d btn-green text-white font-extrabold text-xs min-h-[48px]">💾 ${bn ? 'সেভ করুন' : 'Save Entry'}</button>
           </div>
         </div>
       `, 'max-w-lg', true);
     }
 
-    function applyScannedDataToNewEntry() {
+    function openScanDuplicateAlertModal(existingCid, tabIdx) {
       const bn = state.lang === 'bn';
-      const dateVal = (document.getElementById('sr-date')?.value || todayISO()).trim();
-      const nameVal = (document.getElementById('sr-name')?.value || '').trim();
-      const rawVal = (document.getElementById('sr-raw')?.value || '').trim();
-      const phoneVal = toEnNum(document.getElementById('sr-phone')?.value || '').replace(/\D/g, '').slice(0, 10);
-      const landVal = (document.getElementById('sr-land')?.value || '').trim();
-      const minVal = (document.getElementById('sr-dmin')?.value || '').trim();
-      const filled = {
-        date: /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? dateVal : todayISO(),
-        name: nameVal || rawVal.split('\n')[0].trim().slice(0, 60),
-        phone: phoneVal,
-        landName: landVal,
-        driverMin: minVal
+      const item = scanReviewQueue[tabIdx];
+      const existing = (state.customers || []).find(c => c.id === existingCid);
+      const dispName = escapeHtml(displayText(existing?.name || item?.name || ''));
+      openModal(`
+        <div class="relative text-center space-y-3 py-2">
+          <button type="button" onclick="openScanReviewModal(${tabIdx})" class="absolute -top-2 -right-1 text-slate-400 hover:text-slate-700 font-bold text-lg min-w-[44px] min-h-[44px]">✕</button>
+          <div class="text-3xl pt-1">⚠️</div>
+          <h3 class="text-base font-extrabold text-amber-700">${bn ? 'এই নামে গ্রাহক আগেই আছে!' : 'Duplicate Customer Name!'}</h3>
+          <p class="text-xs font-semibold text-slate-600">${bn ? `"${dispName}" নামে পুরনো খাতায় গ্রাহক আছে। পুরনো গ্রাহকের ভেতরে যোগ করবেন, না নাম বদলাবেন?` : `"${dispName}" already exists. Add under existing customer or rename?`}</p>
+          <div class="grid grid-cols-1 gap-2 pt-1">
+            <button type="button" onclick="commitScanDuplicateAddToExisting('${existingCid}', ${tabIdx})" class="py-3 rounded-xl btn-3d btn-green text-white text-xs font-extrabold min-h-[48px]">➕ ${bn ? 'পুরনো গ্রাহকে যোগ করুন' : 'Add to Existing Customer'}</button>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="openCustomerHistory('${existingCid}')" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold min-h-[46px]">${bn ? 'হিস্ট্রি দেখুন' : 'Open History'}</button>
+              <button type="button" onclick="openScanReviewModal(${tabIdx})" class="py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold min-h-[46px]">${bn ? 'নাম বদলাই' : 'Edit Name'}</button>
+            </div>
+          </div>
+        </div>
+      `, 'max-w-xs');
+    }
+
+    function commitScanDuplicateAddToExisting(existingCid, tabIdx) {
+      if (!requireYearLocked()) return;
+      const bn = state.lang === 'bn';
+      const item = scanReviewQueue[tabIdx];
+      const c = (state.customers || []).find(x => x.id === existingCid);
+      if (!item || !c) { openScanReviewModal(tabIdx); return; }
+      const entry = {
+        id: 'e_' + Date.now(),
+        date: item.date || todayISO(),
+        landName: normalizeTextForSave(item.landName) || (bn ? 'জমি' : 'Land'),
+        driverMin: toSafeNumber(item.driverMin, 0),
+        finalMin: 0,
+        rate: 0,
+        isDraft: true
       };
-      restoreNewEntryFormWithData(filled);
-      showToast(bn ? '✅ তথ্য New Entry-তে বসে গেছে!' : '✅ Scanned details filled in New Entry!');
+      if (!hasAnyLocalFolder()) {
+        pendingExistFolderPayload = { cid: c.id, entry, goToCalc: false };
+        showToast(bn ? 'এন্ট্রি সেভ করার আগে ব্যাকআপ ফোল্ডার তৈরি বা সিলেক্ট করুন!' : 'Create or select a backup folder before saving!');
+        openLocalFolderSaveAsPrompt(true, true);
+        return;
+      }
+      if (!Array.isArray(c.entries)) c.entries = [];
+      c.entries.push(entry);
+      item.saved = true;
+      saveState();
+      renderHome();
+      const nextIdx = scanReviewQueue.findIndex(r => !r.saved);
+      if (nextIdx >= 0) {
+        showToast(bn ? `✅ "${displayText(c.name)}"-এ যোগ হয়েছে! বাকি ${toBnNum(scanReviewQueue.filter(r => !r.saved).length)}টি।` : `✅ Added to "${displayText(c.name)}"!`);
+        openScanReviewModal(nextIdx);
+      } else {
+        showToast(bn ? '🎉 সব এন্ট্রি সেভ হয়ে গেছে!' : '🎉 All scanned entries saved!');
+        navCloseAll();
+      }
+    }
+
+    function saveCurrentScanTabEntry() {
+      if (!requireYearLocked()) return;
+      syncCurrentScanTabDraft();
+      const bn = state.lang === 'bn';
+      const idx = scanReviewActiveIdx;
+      const item = scanReviewQueue[idx];
+      if (!item) return;
+
+      const name = normalizeTextForSave(item.name || '');
+      const landName = normalizeTextForSave(item.landName || '');
+      const driverMin = toSafeNumber(item.driverMin, 0);
+      const date = (/^\d{4}-\d{2}-\d{2}$/.test(String(item.date || '').trim())) ? String(item.date).trim() : todayISO();
+
+      if (!name) { showToast(bn ? 'গ্রাহকের নাম লিখুন!' : 'Enter customer name!'); return; }
+      if (!(driverMin > 0)) { showToast(bn ? 'ড্রাইভার সময় (মিনিট) দিন!' : 'Enter valid Driver Time!'); return; }
+
+      const existing = (state.customers || []).find(c => isSameName(c.name, name));
+      if (existing) {
+        openScanDuplicateAlertModal(existing.id, idx);
+        return;
+      }
+
+      const entry = {
+        id: 'e_' + Date.now(),
+        date,
+        landName: landName || (bn ? 'জমি' : 'Land'),
+        driverMin,
+        finalMin: 0,
+        rate: 0,
+        isDraft: true
+      };
+      const payload = { id: 'c_' + Date.now(), name, phone: item.phone || '', settlementDiscount: 0, entries: [entry], payments: [] };
+
+      if (!hasAnyLocalFolder()) {
+        pendingNewEntryPayload = payload;
+        showToast(bn ? 'এন্ট্রি সেভ করার আগে ব্যাকআপ ফোল্ডার তৈরি বা সিলেক্ট করুন!' : 'Create or select a backup folder before saving!');
+        openLocalFolderSaveAsPrompt(true, true);
+        return;
+      }
+
+      state.customers.push(payload);
+      item.saved = true;
+      saveState();
+      renderHome();
+      const nextIdx = scanReviewQueue.findIndex(r => !r.saved);
+      if (nextIdx >= 0) {
+        showToast(bn ? `✅ "${displayText(name)}" সেভ হয়েছে! বাকি ${toBnNum(scanReviewQueue.filter(r => !r.saved).length)}টি।` : `✅ Saved "${displayText(name)}"!`);
+        openScanReviewModal(nextIdx);
+      } else {
+        showToast(bn ? '🎉 সব এন্ট্রি সেভ হয়ে গেছে!' : '🎉 All scanned entries saved!');
+        navCloseAll();
+      }
+    }
+
+    function applyScannedDataToNewEntry() {
+      syncCurrentScanTabDraft();
+      const item = scanReviewQueue[scanReviewActiveIdx] || {};
+      restoreNewEntryFormWithData({
+        date: item.date || todayISO(),
+        name: displayText(item.name || ''),
+        phone: item.phone || '',
+        landName: displayText(item.landName || ''),
+        driverMin: item.driverMin || ''
+      });
     }
 
     /* ================= পুরোনো এন্ট্রি (Exist Entry) ================= */
