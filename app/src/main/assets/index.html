@@ -6646,17 +6646,6 @@
             <span class="shrink-0 text-lg">›</span>
           </button>
 
-          <button id="btn-deleted-restore-drive" type="button" onclick="openDeletedRestoreFromSource('drive')"
-            class="w-full px-4 py-3.5 rounded-2xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 font-extrabold text-left flex items-center justify-between gap-2 min-h-[56px]">
-            <div class="min-w-0">
-              <div>🗑️ ${bn ? 'Deleted Restore from Google Drive' : 'Deleted Restore from Google Drive'}</div>
-              <div class="text-[11px] font-semibold text-sky-700 truncate mt-0.5">${bn ? 'বেছে নিয়ে Restore বা Permanent Delete করুন' : 'Selectively restore or permanently delete'}</div>
-            </div>
-            <span class="shrink-0 text-sky-500 text-lg">›</span>
-          </button>
-
-          <div class="border-t border-slate-200 my-1"></div>
-
           <button id="btn-full-restore-local" type="button" onclick="restoreFullFromLocalDirect()"
             class="w-full px-4 py-3.5 rounded-2xl btn-3d btn-green text-white font-extrabold text-left flex items-center justify-between gap-2 min-h-[56px]">
             <div class="min-w-0">
@@ -6666,13 +6655,14 @@
             <span class="shrink-0 text-lg">›</span>
           </button>
 
-          <button id="btn-deleted-restore-local" type="button" onclick="openDeletedRestoreFromSource('local_folder')"
-            class="w-full px-4 py-3.5 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-extrabold text-left flex items-center justify-between gap-2 min-h-[56px]">
+          <button id="btn-restore-deleted-file" type="button" onclick="openDeletedItemsUnifiedPopup()"
+            style="background: linear-gradient(180deg, #fde047, #facc15); border: 2px solid #eab308; box-shadow: 0 4px 0 #ca8a04; color: #451a03;"
+            class="w-full px-4 py-3.5 rounded-2xl bg-yellow-300 hover:bg-yellow-400 active:translate-y-0.5 border-2 border-yellow-500 text-amber-950 font-extrabold text-left flex items-center justify-between gap-2 min-h-[56px] transition">
             <div class="min-w-0">
-              <div>🗑️ ${bn ? 'Deleted Restore from Local Folder' : 'Deleted Restore from Local Folder'}</div>
-              <div class="text-[11px] font-semibold text-amber-700 truncate mt-0.5">${bn ? 'বেছে নিয়ে Restore বা Permanent Delete করুন' : 'Selectively restore or permanently delete'}</div>
+              <div>♻️ ${bn ? 'Restore Deleted File' : 'Restore Deleted File'}</div>
+              <div class="text-[11px] font-bold text-amber-900/80 truncate mt-0.5">${bn ? 'ডিলিট করা ডেটা ফিরিয়ে আনুন বা স্থায়ীভাবে মুছুন' : 'Restore deleted items or permanently delete'}</div>
             </div>
-            <span class="shrink-0 text-amber-500 text-lg">›</span>
+            <span class="shrink-0 text-lg text-amber-900">›</span>
           </button>
 
           <div class="pt-2 text-center">
@@ -6683,6 +6673,108 @@
           </div>
         </div>
       `, 'max-w-full', true);
+    }
+
+    let _deletedTabReqSeq = 0;
+
+    function openDeletedItemsUnifiedPopup(preferredSource = '') {
+      const initialSource = (preferredSource === 'drive' || preferredSource === 'local_folder')
+        ? preferredSource
+        : (driveAccessToken ? 'drive' : 'local_folder');
+      restoreModalCtx = {
+        source: initialSource,
+        recycleOnly: true,
+        folderId: '',
+        fileId: '',
+        fileName: DRIVE_JSON_NAME,
+        envelope: null,
+        deletedItems: [],
+        selectedIds: new Set(),
+        typeFilter: 'all',
+        searchQuery: '',
+        activeTab: 'recycle',
+        pendingFullIdx: -1,
+        pendingDeleteId: '',
+        pendingBatchDelete: false,
+        loadingRemote: false,
+        sourceTabLoading: true,
+        sourceTabError: '',
+        sourceTabErrorReason: '',
+        busy: false
+      };
+      renderRestoreSnapshotModalShell();
+      switchDeletedSourceTab(initialSource);
+    }
+
+    function openRestoreDeletedSourceModal() {
+      openDeletedItemsUnifiedPopup();
+    }
+
+    async function switchDeletedSourceTab(source) {
+      if (!restoreModalCtx) return;
+      const target = source === 'drive' ? 'drive' : 'local_folder';
+      const seq = ++_deletedTabReqSeq;
+      const bn = state.lang === 'bn';
+      const purgedSet = loadPurgedDeletedIds();
+
+      restoreModalCtx.source = target;
+      restoreModalCtx.recycleOnly = true;
+      restoreModalCtx.activeTab = 'recycle';
+      restoreModalCtx.selectedIds = new Set();
+      restoreModalCtx.pendingDeleteId = '';
+      restoreModalCtx.pendingBatchDelete = false;
+      restoreModalCtx.sourceTabLoading = true;
+      restoreModalCtx.sourceTabError = '';
+      restoreModalCtx.sourceTabErrorReason = '';
+      restoreModalCtx.deletedItems = [];
+      renderRestoreSnapshotList();
+
+      if (target === 'drive') {
+        const res = await fetchDriveBackupEnvelopeWithAuth();
+        if (seq !== _deletedTabReqSeq || !restoreModalCtx || restoreModalCtx.source !== 'drive') return;
+        restoreModalCtx.sourceTabLoading = false;
+        if (!res.ok) {
+          restoreModalCtx.envelope = null;
+          restoreModalCtx.deletedItems = [];
+          restoreModalCtx.sourceTabError = res.msg || (bn ? 'Google Drive থেকে ডেটা আনা যায়নি!' : 'Could not load from Google Drive!');
+          restoreModalCtx.sourceTabErrorReason = res.reason || 'error';
+          renderRestoreSnapshotList();
+          return;
+        }
+        restoreModalCtx.folderId = res.folderId || '';
+        restoreModalCtx.fileId = res.fileId || '';
+        restoreModalCtx.fileName = DRIVE_JSON_NAME;
+        restoreModalCtx.envelope = res.envelope;
+        restoreModalCtx.deletedItems = mergeDeletedItemsList(res.envelope?.deletedItems || [], state.deletedItems || [], purgedSet);
+        renderRestoreSnapshotList();
+        return;
+      }
+
+      if (!hasAnyLocalFolder()) {
+        if (seq !== _deletedTabReqSeq || !restoreModalCtx || restoreModalCtx.source !== 'local_folder') return;
+        restoreModalCtx.sourceTabLoading = false;
+        restoreModalCtx.envelope = null;
+        restoreModalCtx.deletedItems = [];
+        restoreModalCtx.sourceTabError = bn ? 'কোনো ব্যাকআপ ফোল্ডার সিলেক্ট করা হয়নি।' : 'No backup folder selected yet.';
+        restoreModalCtx.sourceTabErrorReason = 'no_folder';
+        renderRestoreSnapshotList();
+        return;
+      }
+      const envelope = await readCurrentLocalFolderEnvelope();
+      if (seq !== _deletedTabReqSeq || !restoreModalCtx || restoreModalCtx.source !== 'local_folder') return;
+      restoreModalCtx.sourceTabLoading = false;
+      if (!envelope) {
+        restoreModalCtx.envelope = null;
+        restoreModalCtx.deletedItems = [];
+        restoreModalCtx.sourceTabError = bn ? `ফোল্ডারে কোনো ${DRIVE_JSON_NAME} পাওয়া যায়নি!` : `No ${DRIVE_JSON_NAME} found in selected folder!`;
+        restoreModalCtx.sourceTabErrorReason = 'not_found';
+        renderRestoreSnapshotList();
+        return;
+      }
+      restoreModalCtx.fileName = DRIVE_JSON_NAME;
+      restoreModalCtx.envelope = envelope;
+      restoreModalCtx.deletedItems = mergeDeletedItemsList(envelope?.deletedItems || [], state.deletedItems || [], purgedSet);
+      renderRestoreSnapshotList();
     }
 
     async function restoreFullFromDriveDirect() {
@@ -6713,41 +6805,7 @@
     }
 
     async function openDeletedRestoreFromSource(source) {
-      const bn = state.lang === 'bn';
-      if (source === 'drive') {
-        showToast(bn ? '⏳ Google Drive Recycle Bin খোলা হচ্ছে...' : '⏳ Opening Google Drive Recycle Bin...');
-        const res = await fetchDriveBackupEnvelopeWithAuth();
-        if (!res.ok) {
-          showToast(res.msg);
-          if (res.reason === 'no_auth') openDriveModal();
-          return;
-        }
-        openRestoreSnapshotModal({
-          source: 'drive',
-          folderId: res.folderId,
-          fileId: res.fileId,
-          fileName: DRIVE_JSON_NAME,
-          envelope: res.envelope
-        });
-        switchRestoreModalTab('recycle');
-        return;
-      }
-      if (!hasAnyLocalFolder()) {
-        showToast(bn ? 'আগে Select / Create Backup Folder থেকে ফোল্ডার বাছুন!' : 'Select a backup folder first!');
-        openJsonBackupModal();
-        return;
-      }
-      const envelope = await readCurrentLocalFolderEnvelope();
-      if (!envelope) {
-        showToast(bn ? `ফোল্ডারে কোনো ${DRIVE_JSON_NAME} পাওয়া যায়নি!` : `No ${DRIVE_JSON_NAME} found in selected folder!`);
-        return;
-      }
-      openRestoreSnapshotModal({
-        source: 'local_folder',
-        fileName: DRIVE_JSON_NAME,
-        envelope
-      });
-      switchRestoreModalTab('recycle');
+      openDeletedItemsUnifiedPopup(source === 'drive' ? 'drive' : 'local_folder');
     }
 
     async function openSmartRestoreModal() {
@@ -6904,13 +6962,15 @@
         ? mergeDeletedItemsList(envDeleted, [], purgedSet)
         : mergeDeletedItemsList(envDeleted, state.deletedItems || [], purgedSet);
       const hasFull = envelopeHasRestoreData(ctx.envelope);
+      const recycleOnly = Boolean(ctx.recycleOnly);
       restoreModalCtx = {
         ...ctx,
+        recycleOnly,
         deletedItems: items,
         selectedIds: new Set(),
         typeFilter: 'all',
         searchQuery: '',
-        activeTab: hasFull ? 'full' : 'recycle',
+        activeTab: recycleOnly ? 'recycle' : (hasFull ? 'full' : 'recycle'),
         pendingFullIdx: -1,
         pendingDeleteId: '',
         pendingBatchDelete: false,
@@ -6922,7 +6982,7 @@
 
     function switchRestoreModalTab(tab) {
       if (!restoreModalCtx) return;
-      restoreModalCtx.activeTab = tab === 'recycle' ? 'recycle' : 'full';
+      restoreModalCtx.activeTab = restoreModalCtx.recycleOnly ? 'recycle' : (tab === 'recycle' ? 'recycle' : 'full');
       restoreModalCtx.pendingFullIdx = -1;
       restoreModalCtx.pendingDeleteId = '';
       restoreModalCtx.pendingBatchDelete = false;
@@ -7004,25 +7064,29 @@
       if (!restoreModalCtx) return;
       navPush('restore_snapshots', () => renderRestoreSnapshotModalShell());
       const bn = state.lang === 'bn';
-      const srcLabel = restoreModalCtx.source === 'drive'
-        ? (bn ? 'Restore (Drive + Local)' : 'Restore (Drive + Local)')
-        : restoreModalCtx.source === 'local_folder'
-          ? (bn ? 'Restore (লোকাল ফোল্ডার)' : 'Restore (Local Folder)')
-          : restoreModalCtx.source === 'local_file'
-            ? (bn ? 'Restore (JSON ফাইল)' : 'Restore (JSON File)')
-            : (bn ? 'ব্যাকআপ Restore ও Recycle Bin' : 'Backup Restore & Recycle Bin');
+      const isRecycleOnly = Boolean(restoreModalCtx.recycleOnly);
+      const srcLabel = isRecycleOnly
+        ? (bn ? 'Restore Deleted File' : 'Restore Deleted File')
+        : restoreModalCtx.source === 'drive'
+          ? (bn ? 'Restore (Drive + Local)' : 'Restore (Drive + Local)')
+          : restoreModalCtx.source === 'local_folder'
+            ? (bn ? 'Restore (লোকাল ফোল্ডার)' : 'Restore (Local Folder)')
+            : restoreModalCtx.source === 'local_file'
+              ? (bn ? 'Restore (JSON ফাইল)' : 'Restore (JSON File)')
+              : (bn ? 'ব্যাকআপ Restore ও Recycle Bin' : 'Backup Restore & Recycle Bin');
       openModal(`
         <div class="flex flex-col flex-1 min-h-0">
-          <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-200 shrink-0">
+          <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b ${isRecycleOnly ? 'border-yellow-300' : 'border-slate-200'} shrink-0">
             <div class="min-w-0">
-              <h3 class="text-sm sm:text-base font-extrabold text-slate-900 break-words">♻️ ${srcLabel}</h3>
-              <div class="text-[10px] font-semibold text-slate-500 break-words">${bn ? 'সম্পূর্ণ পুরনো খাতা ফেরত আনুন অথবা Recycle Bin থেকে বেছে Restore করুন' : 'Restore your full ledger backup or pick deleted items from Recycle Bin'}</div>
+              <h3 class="text-sm sm:text-base font-extrabold ${isRecycleOnly ? 'text-amber-950' : 'text-slate-900'} break-words">♻️ ${srcLabel}</h3>
+              <div class="text-[10px] font-semibold text-slate-500 break-words">${isRecycleOnly ? (bn ? 'উপরে Drive বা Local Folder বেছে নিয়ে নিচ থেকে Restore করুন' : 'Choose Drive or Local Folder above to restore deleted items') : (bn ? 'সম্পূর্ণ পুরনো খাতা ফেরত আনুন অথবা Recycle Bin থেকে বেছে Restore করুন' : 'Restore your full ledger backup or pick deleted items from Recycle Bin')}</div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
+              ${isRecycleOnly ? '' : `
               <label title="${bn ? 'অন্য JSON ফাইল' : 'Pick JSON File'}" class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-[10px] font-extrabold cursor-pointer whitespace-nowrap flex items-center">
                 📂 ${bn ? 'অন্য ফাইল' : 'File'}
                 <input type="file" accept=".json,application/json" onchange="uploadJsonBackup(event)" class="hidden" />
-              </label>
+              </label>`}
               <button type="button" onclick="navBack()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 min-h-[48px] min-w-[48px] flex items-center justify-center">✕</button>
             </div>
           </div>
@@ -7162,16 +7226,30 @@
 
       const allItems = Array.isArray(restoreModalCtx.deletedItems) ? restoreModalCtx.deletedItems : [];
       const fullCandidates = getFullRestoreCandidates(restoreModalCtx.envelope);
-      const activeTab = restoreModalCtx.activeTab === 'recycle' ? 'recycle' : 'full';
+      const recycleOnly = Boolean(restoreModalCtx.recycleOnly);
+      const activeTab = recycleOnly ? 'recycle' : (restoreModalCtx.activeTab === 'recycle' ? 'recycle' : 'full');
 
       if (tabsEl) {
-        tabsEl.innerHTML = `
-          <button type="button" onclick="switchRestoreModalTab('full')" class="min-h-[44px] px-2 py-1.5 rounded-lg text-[11px] font-extrabold transition ${activeTab === 'full' ? 'bg-emerald-700 text-white shadow' : 'text-slate-700 hover:bg-white'}">
-            📦 ${bn ? `সম্পূর্ণ ব্যাকআপ (${fmtNum(fullCandidates.length)})` : `Full Backup (${fullCandidates.length})`}
-          </button>
-          <button type="button" onclick="switchRestoreModalTab('recycle')" class="min-h-[44px] px-2 py-1.5 rounded-lg text-[11px] font-extrabold transition ${activeTab === 'recycle' ? 'bg-slate-900 text-white shadow' : 'text-slate-700 hover:bg-white'}">
-            ♻️ ${bn ? `Recycle Bin (${fmtNum(allItems.length)})` : `Recycle Bin (${allItems.length})`}
-          </button>`;
+        if (recycleOnly) {
+          tabsEl.classList.remove('hidden');
+          const isDrive = restoreModalCtx.source === 'drive';
+          tabsEl.innerHTML = `
+            <button id="tab-deleted-drive" type="button" onclick="switchDeletedSourceTab('drive')" class="min-h-[48px] px-2 py-2 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${isDrive ? 'bg-blue-600 text-white shadow' : 'text-slate-700 hover:bg-white'}">
+              <span>☁️</span> <span>${bn ? 'Google Drive' : 'Google Drive'}</span>
+            </button>
+            <button id="tab-deleted-local" type="button" onclick="switchDeletedSourceTab('local_folder')" class="min-h-[48px] px-2 py-2 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${!isDrive ? 'bg-emerald-600 text-white shadow' : 'text-slate-700 hover:bg-white'}">
+              <span>📂</span> <span>${bn ? 'Local Folder' : 'Local Folder'}</span>
+            </button>`;
+        } else {
+          tabsEl.classList.remove('hidden');
+          tabsEl.innerHTML = `
+            <button type="button" onclick="switchRestoreModalTab('full')" class="min-h-[44px] px-2 py-1.5 rounded-lg text-[11px] font-extrabold transition ${activeTab === 'full' ? 'bg-emerald-700 text-white shadow' : 'text-slate-700 hover:bg-white'}">
+              📦 ${bn ? `সম্পূর্ণ ব্যাকআপ (${fmtNum(fullCandidates.length)})` : `Full Backup (${fullCandidates.length})`}
+            </button>
+            <button type="button" onclick="switchRestoreModalTab('recycle')" class="min-h-[44px] px-2 py-1.5 rounded-lg text-[11px] font-extrabold transition ${activeTab === 'recycle' ? 'bg-slate-900 text-white shadow' : 'text-slate-700 hover:bg-white'}">
+              ♻️ ${bn ? `Recycle Bin (${fmtNum(allItems.length)})` : `Recycle Bin (${allItems.length})`}
+            </button>`;
+        }
       }
 
       if (fullPanelEl) fullPanelEl.classList.toggle('hidden', activeTab !== 'full');
@@ -7243,6 +7321,37 @@
       }
 
       if (!listEl) return;
+
+      if (recycleOnly && restoreModalCtx.sourceTabLoading) {
+        if (chipsEl) chipsEl.innerHTML = '';
+        if (countEl) countEl.textContent = '';
+        if (batchEl) batchEl.classList.add('hidden');
+        listEl.innerHTML = `
+          <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
+            <div class="text-2xl">⏳</div>
+            <div class="text-xs font-extrabold text-slate-700">${restoreModalCtx.source === 'drive' ? (bn ? 'Google Drive থেকে ডিলিট করা তালিকা আনা হচ্ছে...' : 'Loading deleted items from Google Drive...') : (bn ? 'Local Folder থেকে ডিলিট করা তালিকা আনা হচ্ছে...' : 'Loading deleted items from Local Folder...')}</div>
+          </div>`;
+        return;
+      }
+
+      if (recycleOnly && restoreModalCtx.sourceTabError) {
+        if (chipsEl) chipsEl.innerHTML = '';
+        if (countEl) countEl.textContent = '';
+        if (batchEl) batchEl.classList.add('hidden');
+        const reason = restoreModalCtx.sourceTabErrorReason;
+        const actionBtn = reason === 'no_auth'
+          ? `<button type="button" onclick="openDriveModal()" class="mt-2 px-4 py-2.5 rounded-xl btn-3d btn-blue text-white text-xs font-extrabold min-h-[48px]">☁️ ${bn ? 'Google Drive কানেক্ট করুন' : 'Connect Google Drive'}</button>`
+          : reason === 'no_folder'
+            ? `<button type="button" onclick="openJsonBackupModal()" class="mt-2 px-4 py-2.5 rounded-xl btn-3d btn-green text-white text-xs font-extrabold min-h-[48px]">📂 ${bn ? 'Select / Create Backup Folder' : 'Select / Create Backup Folder'}</button>`
+            : '';
+        listEl.innerHTML = `
+          <div class="p-6 rounded-2xl bg-amber-50 border border-amber-200 text-center space-y-2">
+            <div class="text-2xl">${restoreModalCtx.source === 'drive' ? '☁️' : '📂'}</div>
+            <div class="text-xs font-extrabold text-amber-950">${escapeHtml(restoreModalCtx.sourceTabError)}</div>
+            ${actionBtn}
+          </div>`;
+        return;
+      }
 
       if (chipsEl) {
         const types = [
