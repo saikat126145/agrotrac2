@@ -238,8 +238,8 @@
       color: #e2e8f0 !important;
       border-color: #334155 !important;
     }
-    body.theme-dark .excel-row-green { background-color: rgba(20, 83, 45, 0.45); }
-    body.theme-dark .excel-row-brown { background-color: rgba(51, 65, 85, 0.65); }
+    body.theme-dark .excel-row-green { background-color: var(--row-odd-bg, rgba(30, 41, 59, 0.72)); }
+    body.theme-dark .excel-row-brown { background-color: var(--row-even-bg, rgba(51, 65, 85, 0.62)); }
     body.theme-dark #ledger-tbody td { color: #f8fafc !important; }
     body.theme-dark #ledger-tbody td.text-rose-700 { color: #fda4af !important; }
     body.theme-dark #ledger-tbody td.text-emerald-700 { color: #6ee7b7 !important; }
@@ -254,6 +254,34 @@
     .btn-amber { background: linear-gradient(180deg, #f59e0b, #d97706); box-shadow: 0 4px 0 #b45309; }
     .btn-rose  { background: linear-gradient(180deg, #f43f5e, #e11d48); box-shadow: 0 4px 0 #be123c; }
     .btn-blue  { background: linear-gradient(180deg, #3b82f6, #2563eb); box-shadow: 0 4px 0 #1d4ed8; }
+    body.theme-custom #home-action-grid .btn-3d {
+      position: relative;
+      overflow: hidden;
+    }
+    body.theme-custom #home-action-grid .btn-3d::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: var(--btn-watermark, none);
+      background-size: 88px 50px;
+      background-repeat: repeat;
+      opacity: 0.30;
+      mix-blend-mode: normal;
+    }
+    body.theme-custom #home-action-grid .btn-3d > * {
+      position: relative;
+      z-index: 1;
+    }
+    body.theme-custom #home-sum-grid .hc-1 { background: var(--hc1, #ebe5ff) !important; border-color: var(--hb1, #cfc2f7) !important; }
+    body.theme-custom #home-sum-grid .hc-2 { background: var(--hc2, #e6ecef) !important; border-color: var(--hb2, #c8d4da) !important; }
+    body.theme-custom #home-sum-grid .hc-3 { background: var(--hc3, #dbf5f7) !important; border-color: var(--hb3, #b2e4e8) !important; }
+    body.theme-custom #home-sum-grid .hc-4 { background: var(--hc4, #f4eae0) !important; border-color: var(--hb4, #dfd0c0) !important; }
+    body.theme-custom #home-sum-grid .hc-5 { background: var(--hc5, #e3e8fb) !important; border-color: var(--hb5, #c3ccf2) !important; }
+    body.theme-custom #home-sum-grid .hc-6 { background: var(--hc6, #f6e6fa) !important; border-color: var(--hb6, #e5c3ed) !important; }
+    body.theme-custom #home-status-bar { background: var(--status-bar-bg, #f4f2fb) !important; border-color: var(--status-bar-bd, #d9d3ee) !important; }
+    body.theme-dark #home-sum-grid .home-sum-card { color: #f1f5f9; }
+    body.theme-dark #home-sum-grid .home-sum-card > div:first-child { color: #cbd5e1 !important; }
 
     @keyframes agroPopIn {
       0% { transform: scale(0.6) rotate(-8deg); opacity: 0; }
@@ -311,7 +339,60 @@
       will-change: transform, opacity;
     }
     #modal-box.has-subpage-bar {
-      padding-bottom: max(92px, calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + 78px)) !important;
+      padding-bottom: max(12px, var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
+    }
+    .icon-action-btn {
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      padding: 4px !important;
+      min-width: 34px;
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .icon-action-btn:active { transform: scale(0.88); opacity: 0.72; }
+    #agro-float-tooltip {
+      position: fixed;
+      z-index: 200;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.86);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      padding: 4px 8px;
+      border-radius: 8px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+      white-space: nowrap;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      transition: opacity 0.14s ease;
+    }
+    #agro-float-tooltip.is-visible { opacity: 1; }
+    #sr-float-photo-win {
+      position: fixed;
+      z-index: 115;
+      background: #0f172a;
+      border: 1.5px solid rgba(148, 163, 184, 0.6);
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      touch-action: none;
+      user-select: none;
+    }
+    #ne-name-suggest {
+      max-height: 140px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     /* Full-transparent auto-hiding floating bottom bar on all non-Home pages */
@@ -428,8 +509,8 @@
       }
     }
 
-    .excel-row-green { background-color: #f0fdf4; }
-    .excel-row-brown { background-color: #fef3c7; }
+    .excel-row-green { background-color: var(--row-odd-bg, #f0fdf4); }
+    .excel-row-brown { background-color: var(--row-even-bg, #fef3c7); }
 
     @page {
       size: auto;
@@ -553,6 +634,12 @@
   <!-- মূল কন্টেইনার -->
   <main class="max-w-5xl mx-auto px-3 mt-3 space-y-2.5 no-print">
 
+    <!-- প্র্যাকটিস মোড সূচক ব্যানার -->
+    <div id="practice-mode-banner" class="hidden bg-amber-100 border border-amber-400 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 shadow-sm">
+      <div id="practice-mode-text" class="text-[11px] font-extrabold text-amber-950 truncate">🧪 Practice Mode — Data will NOT be saved</div>
+      <button type="button" onclick="exitPracticeModeToSetup()" class="px-2 py-0.5 rounded-lg bg-amber-500 text-white text-[10px] font-extrabold shrink-0">Setup</button>
+    </div>
+
     <!-- ৭ দিন পর অটো-রিমাইন্ডার ব্যাকআপ নোটিশ -->
     <div id="backup-reminder-banner" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-sm">
       <div id="backup-reminder-text" class="text-[11px] sm:text-xs font-extrabold text-amber-900 min-w-0 flex-1 break-words"></div>
@@ -572,7 +659,7 @@
     </div>
 
     <!-- ৪টি বড় 3D অ্যাকশন বাটন -->
-    <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+    <section id="home-action-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
       <button onclick="openNewEntryModal()" class="btn-3d btn-green text-white font-extrabold py-3 px-3 rounded-2xl text-sm sm:text-base flex flex-wrap items-center justify-center gap-1.5 min-w-0 min-h-[52px] text-center leading-tight">
         <span aria-hidden="true">➕</span> <span id="btn-new-entry" class="break-words">নতুন এন্ট্রি</span>
       </button>
@@ -587,35 +674,36 @@
       </button>
     </section>
 
-    <section class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
-      <button onclick="openTotalDuePopup(true)" class="bg-white rounded-xl px-3 py-3 shadow border border-slate-200 text-left hover:border-rose-400 transition min-w-0">
+    <section id="home-sum-grid" class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+      <button onclick="openTotalDuePopup(true)" class="home-sum-card hc-1 bg-white rounded-xl px-3 py-3 shadow border border-slate-200 text-left hover:border-rose-400 transition min-w-0">
         <div id="lbl-sum-due" class="text-[11px] font-bold text-slate-600 leading-tight break-words">📅 মোট বাকি</div>
         <div id="sum-due" class="font-extrabold text-rose-600 leading-tight mt-1 break-words">₹০</div>
       </button>
-      <button onclick="openDiscountListModal(true)" class="bg-white rounded-xl px-3 py-3 shadow border border-slate-200 text-left hover:border-amber-400 transition min-w-0">
+      <button onclick="openDiscountListModal(true)" class="home-sum-card hc-2 bg-white rounded-xl px-3 py-3 shadow border border-slate-200 text-left hover:border-amber-400 transition min-w-0">
         <div id="lbl-sum-discount" class="text-[11px] font-bold text-slate-600 leading-tight break-words">🏷️ মোট ছাড়</div>
         <div id="sum-discount" class="font-extrabold text-amber-600 leading-tight mt-1 break-words">₹০</div>
       </button>
-      <button onclick="openTotalIncomePopup()" class="bg-white rounded-xl px-3 py-3 shadow border border-slate-200 text-left hover:border-emerald-400 transition min-w-0">
+      <button onclick="openTotalIncomePopup()" class="home-sum-card hc-3 bg-white rounded-xl px-3 py-3 shadow border border-slate-200 text-left hover:border-emerald-400 transition min-w-0">
         <div id="lbl-sum-income" class="text-[11px] font-bold text-slate-600 leading-tight break-words">💰 মোট আয়</div>
         <div id="sum-income" class="font-extrabold text-emerald-600 leading-tight mt-1 break-words">₹০</div>
       </button>
-      <button onclick="openExpensePopup(true)" class="bg-white rounded-xl px-3 py-3 shadow border border-slate-200 text-left hover:border-rose-400 transition min-w-0">
+      <button onclick="openExpensePopup(true)" class="home-sum-card hc-4 bg-white rounded-xl px-3 py-3 shadow border border-slate-200 text-left hover:border-rose-400 transition min-w-0">
         <div id="lbl-sum-expense" class="text-[11px] font-bold text-slate-600 leading-tight break-words">💸 মোট খরচ</div>
         <div id="sum-expense" class="font-extrabold text-rose-600 leading-tight mt-1 break-words">₹০</div>
       </button>
-      <div class="bg-white rounded-xl px-3 py-3 shadow border border-slate-200 min-w-0">
+      <div class="home-sum-card hc-5 bg-white rounded-xl px-3 py-3 shadow border border-slate-200 min-w-0">
         <div id="lbl-sum-profit" class="text-[11px] font-bold text-slate-600 leading-tight break-words">📈 নিট লাভ</div>
         <div id="sum-profit" class="font-extrabold text-blue-600 leading-tight mt-1 break-words">₹০</div>
+        <div id="sum-cash-note" class="text-[10px] font-bold text-slate-500 leading-tight mt-0.5 break-words"></div>
       </div>
-      <div class="bg-white rounded-xl px-3 py-3 shadow border border-slate-200 min-w-0">
+      <div class="home-sum-card hc-6 bg-white rounded-xl px-3 py-3 shadow border border-slate-200 min-w-0">
         <div id="lbl-sum-loss" class="text-[11px] font-bold text-slate-600 leading-tight break-words">📉 লোকসান</div>
         <div id="sum-loss" class="font-extrabold text-slate-400 leading-tight mt-1 break-words">₹০</div>
       </div>
     </section>
 
     <!-- স্ট্যাটাস ট্যাব বার (সার্চ ছাড়া) -->
-    <section class="bg-white rounded-xl p-2 shadow border border-slate-200 flex flex-wrap items-center gap-1.5">
+    <section id="home-status-bar" class="bg-white rounded-xl p-2 shadow border border-slate-200 flex flex-wrap items-center gap-1.5">
       <div id="status-tabs" class="flex flex-wrap items-center gap-1.5 min-w-0 w-full"></div>
     </section>
   </main>
@@ -634,6 +722,8 @@
   </div>
 
   <!-- টোস্ট নোটিফিকেশন -->
+  <div id="agro-float-tooltip" class="no-print" aria-hidden="true"></div>
+  <div id="sr-float-photo-win" class="hidden no-print" aria-label="Scanned photo preview"></div>
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] hidden bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl no-print"></div>
 
   <script>
@@ -848,15 +938,50 @@
       return count;
     }
 
-    function saveState(opts = null) {
+    let isPracticeMode = false;
+    function hasDriveConnected() {
+      if (driveAccessToken) return true;
+      if (driveUserEmail) return true;
       try {
-        if (state.activeYear) {
-          if (!state.yearsStore || typeof state.yearsStore !== 'object') state.yearsStore = {};
-          state.yearsStore[state.activeYear] = {
-            customers: state.customers || [],
-            expenses: state.expenses || []
-          };
-        }
+        const meta = JSON.parse(localStorage.getItem(DRIVE_META_KEY) || '{}');
+        if (meta && (meta.accessToken || meta.email)) return true;
+      } catch {}
+      return false;
+    }
+    function hasBothStorageReady() {
+      return hasDriveConnected() && hasAnyLocalFolder();
+    }
+    function canEnterLedgerData() {
+      return isPracticeMode || hasBothStorageReady();
+    }
+    function syncPracticeModeBanner() {
+      const el = document.getElementById('practice-mode-banner');
+      if (!el) return;
+      el.classList.toggle('hidden', !isPracticeMode);
+      const txt = document.getElementById('practice-mode-text');
+      if (txt) {
+        txt.textContent = state.lang === 'bn'
+          ? '🧪 Practice Mode — কোনো ডাটা সেভ হবে না (অ্যাপ বন্ধ করলেই মুছে যাবে)'
+          : '🧪 Practice Mode — Data is NOT saved (clears on close)';
+      }
+    }
+    function exitPracticeModeToSetup() {
+      isPracticeMode = false;
+      syncPracticeModeBanner();
+      openLocalFolderSaveAsPrompt(false, true);
+    }
+
+    function saveState(opts = null) {
+      if (state.activeYear) {
+        if (!state.yearsStore || typeof state.yearsStore !== 'object') state.yearsStore = {};
+        state.yearsStore[state.activeYear] = {
+          customers: state.customers || [],
+          expenses: state.expenses || []
+        };
+      }
+      // In Practice Mode, NEVER write ledger data to localStorage, Drive, or Local Folder!
+      if (isPracticeMode) return;
+      try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch {}
       if (!(opts && opts.skipLocalAutoSync)) {
@@ -980,31 +1105,52 @@
         'sontan': 'সন্তান', 'soman': 'সমান', 'somossa': 'সমস্যা', 'somosya': 'সমস্যা', 'somadhan': 'সমাধান',
         'bokul': 'বকুল', 'kodom': 'কদম', 'pobitro': 'পবিত্র', 'gobhir': 'গভীর', 'sohor': 'শহর',
         'mohan': 'মহান', 'koti': 'কোটি', 'sona': 'সোনা', 'sonar': 'সোনার',
-        'somnath': 'সোমনাথ', 'amal': 'আমল', 'omol': 'অমল', 'alok': 'অলোক', 'tarun': 'তরুণ',
-        'tapas': 'তাপস', 'nepal': 'নেপাল', 'barani': 'বরণী', 'shil': 'শীল', 'bera': 'বেরা'
+        'somnath': 'সোমনাথ', 'amal': 'অমল', 'omol': 'অমল', 'alok': 'অলোক', 'tarun': 'তরুণ',
+        'tapas': 'তাপস', 'nepal': 'নেপাল', 'barani': 'বরণী', 'shil': 'শীল', 'bera': 'বেরা',
+        'ghanta': 'ঘণ্টা', 'ghonta': 'ঘণ্টা', 'samanta': 'সামন্ত', 'samanto': 'সামন্ত', 'shamanto': 'সামন্ত',
+        'swapan': 'স্বপন', 'swapn': 'স্বপন', 'sopon': 'স্বপন', 'shopon': 'স্বপন',
+        'nayan': 'নয়ন', 'noyon': 'নয়ন', 'nayansu': 'নয়াংশু', 'noyansu': 'নয়াংশু', 'nayanshu': 'নয়াংশু',
+        'jayanta': 'জয়ন্ত', 'joyonto': 'জয়ন্ত', 'joyanta': 'জয়ন্ত', 'jayonto': 'জয়ন্ত',
+        'sajal': 'সজল', 'sojol': 'সজল', 'amar': 'অমর', 'omor': 'অমর',
+        'monindra': 'মনীন্দ্র', 'manindra': 'মনীন্দ্র', 'monindo': 'মনীন্দ্র', 'manindo': 'মনীন্দ্র', 'monidro': 'মনীদ্র',
+        'myathor': 'ম্যাথর', 'mathor': 'ম্যাথর',
+        'kalyani': 'কল্যাণী', 'kalyan': 'কল্যাণ', 'shyama': 'শ্যামা', 'shyamol': 'শ্যামল',
+        'shrabani': 'শ্রাবণী', 'shree': 'শ্রী', 'sri': 'শ্রী', 'shrestha': 'শ্রেষ্ঠ',
+        'swati': 'স্বাতী', 'swadesh': 'স্বদেশ', 'swapna': 'স্বপ্না', 'swaraj': 'স্বরাজ',
+        'sthit': 'স্থিত', 'sthan': 'স্থান', 'school': 'স্কুল', 'skul': 'স্কুল', 'skol': 'স্কুল',
+        'santo': 'সন্তু', 'santu': 'সন্তু', 'mantu': 'মন্টু', 'bantu': 'বনটু', 'chandra': 'চন্দ্র',
+        'birendra': 'বীরেন্দ্র', 'surendra': 'সুরেন্দ্র', 'narendra': 'নরেন্দ্র', 'upendra': 'উপেন্দ্র',
+        'rajendra': 'রাজেন্দ্র', 'mahendra': 'মহেন্দ্র', 'jitendra': 'জিতেন্দ্র', 'debendra': 'দেবেন্দ্র',
+        'subhendu': 'শুভেন্দু', 'ananda': 'আনন্দ', 'anando': 'আনন্দ', 'gobindo': 'গোবিন্দ',
+        'arbinda': 'অরবিন্দ', 'arabinda': 'অরবিন্দ', 'sushanta': 'সুশান্ত', 'prashanta': 'প্রশান্ত',
+        'basanta': 'বসন্ত', 'hemanta': 'হেমন্ত', 'ananta': 'অনন্ত', 'dikshit': 'দীক্ষিত',
+        'bidyut': 'বিদ্যুৎ', 'bikas': 'বিকাশ', 'bikash': 'বিকাশ', 'biplab': 'বিপ্লব',
+        'prosad': 'প্রসাদ', 'prasenjit': 'প্রসেনজিৎ', 'satyajit': 'সত্যজিৎ', 'sabyasachi': 'সব্যসাচী'
       };
       // Consonant patterns (longest first)
       const consRules = [
         ['ksh', 'ক্ষ'], ['khsh', 'ক্ষ'], ['cch', 'চ্ছ'], ['chh', 'ছ'],
-        ['ngk', 'ঙ্ক'], ['ngg', 'ঙ্গ'], ['nch', 'ঞ্চ'], ['nj', 'ঞ্জ'], ['ndh', 'ন্ধ'], ['nth', 'ন্থ'],
+        ['ndr', 'ন্দ্র'], ['nth', 'ন্থ'], ['ndh', 'ন্ধ'], ['ngk', 'ঙ্ক'], ['ngg', 'ঙ্গ'],
+        ['nch', 'ঞ্চ'], ['nj', 'ঞ্জ'], ['nt', 'ন্ত'], ['nT', 'ণ্ট'], ['nd', 'ন্দ'], ['nD', 'ণ্ড'],
+        ['shy', 'শ্য'], ['shr', 'শ্র'], ['sth', 'স্থ'], ['sw', 'স্ব'], ['st', 'স্ত'], ['sk', 'স্ক'], ['ly', 'ল্য'],
         ['sh', 'শ'], ['kh', 'খ'], ['gh', 'ঘ'], ['ch', 'চ'], ['jh', 'ঝ'],
         ['th', 'থ'], ['dh', 'ধ'], ['ph', 'ফ'], ['bh', 'ভ'], ['rh', 'ঢ়'],
         ['ng', 'ঙ'], ['Sh', 'ষ'], ['Th', 'ঠ'], ['Dh', 'ঢ'], ['T', 'ট'], ['D', 'ড'], ['N', 'ণ'], ['R', 'ড়'],
         ['k', 'ক'], ['g', 'গ'], ['c', 'ক'], ['j', 'জ'], ['z', 'জ'],
-        ['t', 'ত'], ['d', 'দ'], ['n', 'ন'], ['p', 'প'], ['f', 'ফ'],
-        ['b', 'ব'], ['v', 'ভ'], ['m', 'ম'], ['y', 'য'], ['r', 'র'],
-        ['l', 'ল'], ['w', 'ব'], ['s', 'স'], ['h', 'হ'], ['q', 'ক'], ['x', 'ক্স']
+        ['t', 'ট'], ['d', 'দ'], ['n', 'ন'], ['p', 'প'], ['f', 'ফ'],
+        ['b', 'ব'], ['v', 'ভ'], ['m', 'ম'], ['y', 'য়'], ['r', 'র'],
+        ['l', 'ল'], ['w', 'ওয়'], ['s', 'স'], ['h', 'হ'], ['q', 'ক'], ['x', 'ক্স']
       ];
       // Vowel patterns: independent (word-start or after vowel) & matra (after consonant)
       const vowelInd = [
         ['eai', 'এয়াই'], ['eau', 'এয়াউ'], ['ea', 'এ্যা'], ['ee', 'ঈ'], ['ii', 'ঈ'], ['oo', 'ঊ'], ['uu', 'ঊ'],
         ['oi', 'ঐ'], ['ou', 'ঔ'], ['au', 'ঔ'], ['ai', 'আই'], ['ao', 'আও'], ['ae', 'অ্যা'], ['ay', 'আয়'], ['ey', 'এয়'],
-        ['a', 'আ'], ['i', 'ই'], ['u', 'উ'], ['e', 'এ'], ['o', 'ও'], ['O', 'ও'], ['I', 'ঈ'], ['U', 'ঊ']
+        ['aa', 'আ'], ['a', 'অ'], ['i', 'ই'], ['u', 'আ'], ['e', 'এ'], ['o', 'ও'], ['O', 'ও'], ['I', 'ঈ'], ['U', 'ঊ']
       ];
       const vowelMatra = [
         ['ea', '্যা'], ['ee', 'ী'], ['ii', 'ী'], ['oo', 'ূ'], ['uu', 'ূ'],
         ['oi', 'ৈ'], ['ou', 'ৌ'], ['au', 'ৌ'], ['ai', 'াই'], ['ao', 'াও'], ['ae', '্যা'], ['ay', 'ায়'], ['ey', 'েয়'],
-        ['ri', 'ৃ'], ['a', 'া'], ['i', 'ি'], ['u', 'ু'], ['e', 'ে'], ['o', 'ো'], ['O', 'ো'], ['I', 'ী'], ['U', 'ূ']
+        ['aa', 'া'], ['ri', 'ৃ'], ['a', 'া'], ['i', 'ি'], ['u', 'ু'], ['e', 'ে'], ['o', 'ো'], ['O', 'ো'], ['I', 'ী'], ['U', 'ূ']
       ];
       const isVowelCh = (ch) => /[aeiouAEIOU]/.test(ch || '');
       const matchCons = (str, idx) => {
@@ -1085,7 +1231,6 @@
             if (prevWasCons) {
               const restLow = srcTok.slice(i).toLowerCase();
               if (restLow.startsWith('o') && !restLow.startsWith('oi') && !restLow.startsWith('ou') && !restLow.startsWith('oo')) {
-                // Both lowercase 'o' and uppercase 'O' after a consonant produce ো-কার (e.g., sona -> সোনা, tola -> তোলা, golap -> গোলাপ)
                 out += 'ো';
                 i++;
                 prevWasCons = false; prevConsChar = ''; prevConsKey = '';
@@ -1097,6 +1242,22 @@
                 prevWasCons = false; prevConsChar = ''; prevConsKey = '';
                 continue;
               }
+              // Single 'a' followed by a single consonant + end of short word (e.g., sajal, kamal, amal) is inherent 'অ' (silent), NOT আ-কার!
+              if (restLow[0] === 'a' && restLow[1] && !isVowelCh(restLow[1]) && restLow.length <= 3 && !restLow.startsWith('aa') && !restLow.startsWith('ai') && !restLow.startsWith('ao') && !restLow.startsWith('au') && !restLow.startsWith('ay') && !restLow.startsWith('ae')) {
+                // Keep inherent vowel silently unless word ends in 'a' (e.g., ghanta, samanta -> final আ-কার)
+                if (i > 0 && restLow.length >= 2 && /[bcdfghjklmnpqrstvwxz]$/.test(restLow)) {
+                  i++;
+                  prevWasCons = false; prevConsChar = ''; prevConsKey = '';
+                  continue;
+                }
+              }
+            }
+            // Handle word-initial 'y' as ইয়া / ই
+            if (!prevWasCons && i === 0 && ch.toLowerCase() === 'y') {
+              out += (srcTok[1] && isVowelCh(srcTok[1])) ? 'ইয়' : 'ই';
+              i++;
+              prevWasCons = false; prevConsChar = ''; prevConsKey = '';
+              continue;
             }
             // Word-initial 'a' followed by cons+vowel -> 'আ', except if followed by 'd'/'m'/'n' in some words already in dict
             const vm = matchVowel(srcTok, i, prevWasCons);
@@ -1129,25 +1290,29 @@
             let cBn = cBnRaw;
             const nextIdx = i + ck.length;
             const nextCh = srcTok[nextIdx];
+            if (ck === 'w' && prevWasCons) {
+              out += '্ব';
+              i = nextIdx;
+              prevWasCons = true; prevConsChar = 'ব'; prevConsKey = 'w'; prevWasJoiner = true;
+              continue;
+            }
             if (!prevWasCons && ck === 'y' && i > 0) {
               cBn = 'য়';
             }
-            // Convert 'j' after 'g' or 'n' properly -> 'জ্ঞ' if 'gy'/'jn'
             if (prevWasCons && prevConsChar === 'জ' && ck === 'n' && prevConsKey === 'j') {
               out = out.slice(0, -1) + 'জ্ঞ';
               i = nextIdx;
               prevWasCons = true; prevConsChar = 'জ্ঞ'; prevConsKey = 'jn';
               continue;
             }
-            // If previous was consonant and current is 'y' -> jofola (্য), 'r' -> rofola (্র), or conjunct
             if (prevWasCons) {
-              if (ck === 'y' && prevConsChar !== 'র' && prevConsChar !== 'য') {
+              if (ck === 'y' && prevConsChar !== 'র' && prevConsChar !== 'য' && prevConsChar !== 'য়') {
                 out += '্য';
                 i = nextIdx;
                 prevWasCons = true; prevConsChar = 'য'; prevConsKey = 'y'; prevWasJoiner = true;
                 continue;
               }
-              if (ck === 'r' && prevConsChar !== 'র' && prevConsChar !== 'য') {
+              if (ck === 'r' && prevConsChar !== 'র' && prevConsChar !== 'য' && prevConsChar !== 'য়') {
                 out += '্র';
                 i = nextIdx;
                 prevWasCons = true; prevConsChar = 'র'; prevConsKey = 'r'; prevWasJoiner = true;
@@ -1199,6 +1364,11 @@
         'সোমনাথ': 'Somnath', 'অলোক': 'Alok', 'তরুণ': 'Tarun', 'তরুন': 'Tarun', 'নেপাল': 'Nepal',
         'তাপস': 'Tapas', 'বরণী': 'Barani', 'শীল': 'Shil', 'তপন': 'Tapan',
         'সুজন': 'Sujon', 'তপস': 'Tapas', 'দীপক': 'Dipak', 'অশোক': 'Ashok', 'অনুপ': 'Anup',
+        'ঘণ্টা': 'Ghanta', 'ঘন্টা': 'Ghanta', 'সামন্ত': 'Samanta', 'স্বপন': 'Swapan',
+        'নয়ন': 'Nayan', 'নয়ন': 'Nayan', 'জয়ন্ত': 'Jayanta', 'জয়ন্ত': 'Jayanta',
+        'সজল': 'Sajal', 'অমর': 'Amar', 'মনীন্দ্র': 'Monindra', 'মনিন্দ্র': 'Monindra', 'মনীদ্র': 'Monindra',
+        'কল্যাণ': 'Kalyan', 'শ্যামা': 'Shyama', 'শ্রাবণী': 'Shrabani', 'ম্যাথর': 'Myathor',
+        'নয়াংশু': 'Nayansu', 'নয়াংশু': 'Nayansu', 'নয়ানসু': 'Nayansu',
         'শেখ': 'Sk', 'অ্যাগ্রোট্র্যাক': 'AgroTrac'
       };
       const charMap = {
@@ -1208,30 +1378,57 @@
         'ট':'t','ঠ':'th','ড':'d','ঢ':'dh','ণ':'n',
         'ত':'t','থ':'th','দ':'d','ধ':'dh','ন':'n',
         'প':'p','ফ':'ph','ব':'b','ভ':'bh','ম':'m',
-        'য':'j','র':'r','ল':'l','শ':'sh','ষ':'sh','স':'s','হ':'h',
+        'য':'y','র':'r','ল':'l','শ':'sh','ষ':'sh','স':'s','হ':'h',
         'ড়':'r','ড়':'r','ঢ়':'rh','ঢ়':'rh','য়':'y','য়':'y','ৎ':'t',
         'ং':'ng','ঃ':'h','ঁ':'n',
         'া':'a','ি':'i','ী':'i','ু':'u','ূ':'u','ৃ':'ri','ে':'e','ৈ':'oi','ো':'o','ৌ':'ou','্':''
       };
       const isBnCons = (ch) => /[ক-হড়ঢ়য়ড়ঢ়য়]/.test(ch || '');
-      const isBnMatraOrHasanta = (ch) => /[ািীুূৃেৈোৌ্]/.test(ch || '');
+      const isBnMatra = (ch) => /[ািীুূৃেৈোৌ]/.test(ch || '');
+      const isBnHasanta = (ch) => ch === '্';
       return src.split(/(\s+)/).map(tok => {
         if (!tok || !/[\u0980-\u09FF]/.test(tok)) return tok;
         if (bnDict[tok]) return bnDict[tok];
+        // Pre-replace common Bengali conjuncts so output reads naturally (Ly, Shy, Shr, Sw, St, Sth, Sk, nt, ndr)
+        let normTok = tok
+          .replace(/ল্য/g, 'ly')
+          .replace(/শ্য/g, 'shy')
+          .replace(/শ্র/g, 'shr')
+          .replace(/স্ব/g, 'sw')
+          .replace(/স্থ/g, 'sth')
+          .replace(/স্ত/g, 'st')
+          .replace(/স্ক/g, 'sk')
+          .replace(/ন্দ্র/g, 'ndr')
+          .replace(/ণ্ট|ন্ট/g, 'nt')
+          .replace(/ন্ত/g, 'nt')
+          .replace(/ণ্ড|ন্ড/g, 'nd')
+          .replace(/ন্দ/g, 'nd')
+          .replace(/্যা/g, 'ya')
+          .replace(/্য/g, 'y');
         let out = '';
-        for (let i = 0; i < tok.length; i++) {
-          const ch = tok[i];
+        for (let i = 0; i < normTok.length; i++) {
+          const ch = normTok[i];
           if (Object.prototype.hasOwnProperty.call(charMap, ch)) {
             out += charMap[ch];
-            // Add inherent 'a' between consecutive Bengali consonants without hasanta/matra
-            const next = tok[i + 1] || '';
-            if (isBnCons(ch) && isBnCons(next) && !isBnMatraOrHasanta(next)) {
+            const next = normTok[i + 1] || '';
+            const next2 = normTok[i + 2] || '';
+            if (isBnCons(ch) && isBnCons(next) && !isBnMatra(next) && !isBnHasanta(next)) {
+              out += 'a';
+            }
+            // Add inherent 'a' after a final consonant of a juktakhor (e.g., ঘন্টা -> ghanta, সামন্ত -> samanta)
+            if (i > 0 && isBnHasanta(normTok[i - 1]) && isBnCons(ch) && !next && ch !== 'র' && ch !== 'য') {
+              out += 'a';
+            }
+            if (isBnCons(ch) && next && /[a-z]/i.test(next) && !isBnMatra(next) && !isBnHasanta(next) && next2 !== 'a') {
+              // Vowel bridge before pre-replaced conjuncts like ঘ-nt-a -> ghanta, সাম-nt-a -> samanta
               out += 'a';
             }
           } else {
             out += ch;
           }
         }
+        // Final conjunct without trailing vowel (e.g. সামন্ত -> samant -> samanta, জয়ন্ত -> jayant -> jayanta)
+        if (/(nt|nd|ndr|st|sth)$/.test(out)) out += 'a';
         return out ? (out.charAt(0).toUpperCase() + out.slice(1)) : tok;
       }).join('');
     }
@@ -1266,8 +1463,89 @@
     function escapeHtml(s) {
       return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
+    // Space-insensitive, script-independent, phonetic fuzzy key so:
+    // "সোম নাথ" == "Som nath" == "সোমনাথ" == "Somnath"
+    // "monindo" == "manindra" == "মনিন্দ্র" == "মনীন্দ্র" == "মনীদ্র"
+    // "Roy" == "Ray" == "রায়"
+    function normalizeNamePhoneticKey(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      // Convert Bengali to Latin-like phonetic base first
+      const latin = transliterateToEnglish(s).toLowerCase();
+      return latin
+        .replace(/[\s\u200B-\u200D\uFEFF\-_.,'"()\/]+/g, '')
+        .replace(/ph/g, 'f')
+        .replace(/bh/g, 'v')
+        .replace(/sh/g, 's')
+        .replace(/chh/g, 'ch')
+        .replace(/kh/g, 'k')
+        .replace(/gh/g, 'g')
+        .replace(/th/g, 't')
+        .replace(/dh/g, 'd')
+        .replace(/rh/g, 'r')
+        .replace(/ee|ii|i+/g, 'i')
+        .replace(/oo|uu|u+/g, 'u')
+        .replace(/ndr|nd|nt|dr/g, 'nd')
+        .replace(/ray|roy|rai/g, 'ry')
+        .replace(/y/g, 'i')
+        .replace(/w/g, 'v')
+        .replace(/z/g, 'j')
+        .replace(/q/g, 'k')
+        .replace(/[ao]+/g, 'a')
+        .replace(/([a-z])\1+/g, '$1')
+        .replace(/a$/, '');
+    }
+    function normalizeNameCompactNoSpace(raw) {
+      return transliterateToBangla(String(raw || '').trim())
+        .toLowerCase()
+        .replace(/[\s\u200B-\u200D\uFEFF\-_.,'"()\/]+/g, '')
+        .replace(/য়/g, 'য়').replace(/ড়/g, 'ড়').replace(/ঢ়/g, 'ঢ়')
+        .replace(/ী/g, 'ি').replace(/ূ/g, 'ু').replace(/ণ/g, 'ন').replace(/[শষ]/g, 'স');
+    }
     function isSameName(a, b) {
-      return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+      const sA = String(a || '').trim();
+      const sB = String(b || '').trim();
+      if (!sA || !sB) return false;
+      if (sA.toLowerCase() === sB.toLowerCase()) return true;
+      const cA = normalizeNameCompactNoSpace(sA);
+      const cB = normalizeNameCompactNoSpace(sB);
+      if (cA && cA === cB) return true;
+      const pA = normalizeNamePhoneticKey(sA);
+      const pB = normalizeNamePhoneticKey(sB);
+      return Boolean(pA && pB && pA === pB);
+    }
+    function matchesCustomerSearch(c, queryRaw) {
+      const q = String(queryRaw || '').trim();
+      if (!q) return true;
+      const qLow = q.toLowerCase();
+      const qNoSpace = qLow.replace(/\s+/g, '');
+      const qPhon = normalizeNamePhoneticKey(q);
+      const qComp = normalizeNameCompactNoSpace(q);
+      const qFirstCharBn = transliterateToBangla(q.slice(0, 1)).toLowerCase();
+      const qFirstCharEn = transliterateToEnglish(q.slice(0, 1)).toLowerCase();
+
+      const checkStr = (str) => {
+        if (!str) return false;
+        const low = String(str).toLowerCase();
+        const disp = displayText(str).toLowerCase();
+        if (low.includes(qLow) || disp.includes(qLow)) return true;
+        if (low.replace(/\s+/g, '').includes(qNoSpace) || disp.replace(/\s+/g, '').includes(qNoSpace)) return true;
+        if (q.length === 1) {
+          const enFirst = transliterateToEnglish(str).toLowerCase().slice(0, 1);
+          const bnFirst = transliterateToBangla(str).toLowerCase().slice(0, 1);
+          if (enFirst === qFirstCharEn || bnFirst === qFirstCharBn) return true;
+        }
+        const comp = normalizeNameCompactNoSpace(str);
+        if (qComp && comp.includes(qComp)) return true;
+        const phon = normalizeNamePhoneticKey(str);
+        if (qPhon && phon.includes(qPhon)) return true;
+        return false;
+      };
+
+      if (checkStr(c?.name || '')) return true;
+      if (String(c?.phone || '').toLowerCase().includes(qNoSpace)) return true;
+      if ((c?.entries || []).some(e => checkStr(e?.landName || ''))) return true;
+      return false;
     }
     function validateMobileOptional(raw) {
       const digits = toEnNum(String(raw || '')).replace(/\D/g, '');
@@ -1810,7 +2088,7 @@
         e.driverMin = Math.max(0, toSafeNumber(e.driverMin, 0));
         if (!(fmin > 0) || !(rate > 0)) {
           e.finalMin = 0;
-          e.rate = 0;
+          e.rate = (e.isRateFixed && rate > 0) ? rate : 0;
           e.isDraft = true;
         } else {
           e.finalMin = fmin;
@@ -2006,10 +2284,72 @@
     function applyThemeAndBg() {
       const cfg = getThemeSettings();
       const themeObj = APP_THEMES.find(t => t.id === cfg.theme) || APP_THEMES[0];
-      document.documentElement.style.setProperty('--hdr-bg', themeObj.hdrBg);
-      document.documentElement.style.setProperty('--hdr-border', themeObj.hdrBorder);
-      document.documentElement.style.setProperty('--theme-accent', themeObj.accent);
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--hdr-bg', themeObj.hdrBg);
+      rootStyle.setProperty('--hdr-border', themeObj.hdrBorder);
+      rootStyle.setProperty('--theme-accent', themeObj.accent);
+      const isDefault = themeObj.id === 'green';
       document.body.classList.toggle('theme-dark', Boolean(themeObj.isDark));
+      document.body.classList.toggle('theme-custom', !isDefault);
+
+      // Theme-specific subtle button watermarks, distinct ultra-light card tints (never copying the 4 big button colors!), and alternating 2-color table rows
+      const themeDecorMap = {
+        green:  {
+          wm: 'none',
+          rowOdd: '#f0fdf4', rowEven: '#fef3c7',
+          cards: ['#ffffff','#ffffff','#ffffff','#ffffff','#ffffff','#ffffff'],
+          borders: ['#e2e8f0','#e2e8f0','#e2e8f0','#e2e8f0','#e2e8f0','#e2e8f0'],
+          statusBg: '#ffffff', statusBd: '#e2e8f0'
+        },
+        gold:   {
+          wm: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='50' viewBox='0 0 88 50'%3E%3Cpath d='M6 42 Q24 18 44 26 T82 8' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='28' cy='26' r='2.8' fill='%23ffffff'/%3E%3Ccircle cx='60' cy='20' r='2.2' fill='%23ffffff'/%3E%3C/svg%3E")`,
+          rowOdd: '#f5efe2', rowEven: '#ece7f6',
+          cards: ['#ebe5ff','#dcf4ee','#f3ebe0','#e5e8f2','#f7e5fa','#e5eef2'],
+          borders: ['#cfc2f7','#b1dfd3','#dfd0bd','#c9d0e3','#e5c0ec','#c5d7e0'],
+          statusBg: '#f4effa', statusBd: '#d9cff0'
+        },
+        blue:   {
+          wm: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='50' viewBox='0 0 88 50'%3E%3Cpath d='M0 24 Q22 8 44 24 T88 24' fill='none' stroke='%23ffffff' stroke-width='1.9'/%3E%3Cpath d='M0 39 Q22 23 44 39 T88 39' fill='none' stroke='%23ffffff' stroke-width='1.4'/%3E%3C/svg%3E")`,
+          rowOdd: '#e7f1fa', rowEven: '#f5ece3',
+          cards: ['#ebe5ff','#f4eae0','#e6e9ef','#f7e5fa','#d9f4f7','#efe9df'],
+          borders: ['#cfc2f7','#dfd0c0','#cbd1dc','#e5c0ec','#b0e2e7','#dbd0c0'],
+          statusBg: '#eaf3fb', statusBd: '#c6dcf0'
+        },
+        floral: {
+          wm: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='50' viewBox='0 0 88 50'%3E%3Ccircle cx='22' cy='18' r='8' fill='none' stroke='%23ffffff' stroke-width='1.7'/%3E%3Ccircle cx='66' cy='32' r='6' fill='none' stroke='%23ffffff' stroke-width='1.6'/%3E%3Cpath d='M38 44 Q48 26 58 18' fill='none' stroke='%23ffffff' stroke-width='1.4'/%3E%3C/svg%3E")`,
+          rowOdd: '#f2e8f8', rowEven: '#e6f3f2',
+          cards: ['#e6eaef','#d9f4f7','#ebe5ff','#f4eadf','#e2efec','#f6e3f8'],
+          borders: ['#c8d0da','#b0e2e7','#cfc2f7','#decab6','#bedbd4','#e3bee8'],
+          statusBg: '#f3eaf8', statusBd: '#dbc5e6'
+        },
+        dark:   {
+          wm: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='50' viewBox='0 0 88 50'%3E%3Ccircle cx='18' cy='14' r='2.1' fill='%23ffffff'/%3E%3Ccircle cx='64' cy='12' r='1.7' fill='%23ffffff'/%3E%3Ccircle cx='44' cy='36' r='2' fill='%23ffffff'/%3E%3Cpath d='M6 44 Q44 26 82 40' fill='none' stroke='%23ffffff' stroke-width='1.5'/%3E%3C/svg%3E")`,
+          rowOdd: 'rgba(30, 41, 59, 0.80)', rowEven: 'rgba(51, 65, 85, 0.72)',
+          cards: ['rgba(39,34,62,0.94)','rgba(39,42,48,0.94)','rgba(22,52,58,0.94)','rgba(54,40,34,0.94)','rgba(34,39,70,0.94)','rgba(58,34,60,0.94)'],
+          borders: ['#635791','#525866','#356e78','#705548','#4f5b99','#7a4b7d'],
+          statusBg: 'rgba(15, 23, 42, 0.92)', statusBd: '#475569'
+        }
+      };
+      const patKey = isDefault ? 'green' : (themeObj.pattern || 'blue');
+      const decor = themeDecorMap[patKey] || themeDecorMap.blue;
+      const nonDefGreenDecor = {
+        wm: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='50' viewBox='0 0 88 50'%3E%3Cpath d='M6 40 C26 22, 48 12, 82 22' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='28' cy='24' r='2.8' fill='%23ffffff'/%3E%3Ccircle cx='62' cy='18' r='2.2' fill='%23ffffff'/%3E%3C/svg%3E")`,
+        rowOdd: '#e8f3f2', rowEven: '#f6eee4',
+        cards: ['#ebe5ff','#e7eaee','#dbf5f7','#f4eae0','#e3e8fb','#f6e6fa'],
+        borders: ['#cfc2f7','#cbd2db','#b2e4e8','#dfd0c0','#c3ccf2','#e5c3ed'],
+        statusBg: '#eef3f5', statusBd: '#ccd7dc'
+      };
+      const activeDecor = isDefault ? themeDecorMap.green : (patKey === 'green' ? nonDefGreenDecor : decor);
+      rootStyle.setProperty('--btn-watermark', activeDecor.wm);
+      rootStyle.setProperty('--row-odd-bg', activeDecor.rowOdd);
+      rootStyle.setProperty('--row-even-bg', activeDecor.rowEven);
+      rootStyle.setProperty('--status-bar-bg', activeDecor.statusBg);
+      rootStyle.setProperty('--status-bar-bd', activeDecor.statusBd);
+      for (let i = 0; i < 6; i++) {
+        rootStyle.setProperty(`--hc${i + 1}`, activeDecor.cards[i]);
+        rootStyle.setProperty(`--hb${i + 1}`, activeDecor.borders[i]);
+      }
+
       const pat = THEME_HEADER_PATTERNS[themeObj.pattern] || THEME_HEADER_PATTERNS.green;
       const leftSvg = document.getElementById('hdr-pattern-left'), rightSvg = document.getElementById('hdr-pattern-right');
       if (leftSvg) leftSvg.innerHTML = pat.left;
@@ -2261,10 +2601,10 @@
     const FLOATING_TAB_KEYS = new Set(['all_ledger_popup', 'status_draft', 'status_unpaid', 'status_partial']);
 
     function isSubpageBarKey(key) {
-      const k = String(key || '');
+      const k = String(key || '').trim();
       if (!k) return false;
-      // Show floating bar on ALL non-Home pages except tiny Yes/No confirm dialog
-      return k !== 'confirm_dialog';
+      // Show full-transparent auto-hiding floating bar on ALL subpages except Home
+      return k !== 'home';
     }
 
     function clearFloatingBarTimers() {
@@ -2556,6 +2896,7 @@
     }
     function _closeModalDomOnly(immediate = false) {
       clearCropWindowHandlers();
+      if (typeof hideFloatingScanPhotoWindow === 'function') hideFloatingScanPhotoWindow();
       clearFloatingBarTimers();
       _barActiveOnScreen = false;
       _barModalIsFullScreen = false;
@@ -2783,26 +3124,58 @@
       if (typeof fn === 'function') fn();
     }
 
-    /* ================= পেজিনেশন ================= */
-    function renderPaginationBar(totalItems, curPage, onPageChangeExpr) {
-      const totalPages = Math.ceil(totalItems / PAGE_SIZE);
-      if (totalPages <= 1) return '';
-      const safePage = Math.max(1, Math.min(totalPages, curPage));
-      let btns = '';
-      for (let p = 1; p <= totalPages; p++) {
-        const active = p === safePage;
-        btns += `<button onclick="${onPageChangeExpr.replace('__P__', p)}" class="min-w-[28px] h-7 px-2 rounded-lg text-xs font-extrabold transition ${active ? 'bg-emerald-600 text-white shadow' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'}">${fmtNum(p)}</button>`;
-      }
-      const prevDisabled = safePage <= 1;
-      const nextDisabled = safePage >= totalPages;
-      return `
-        <div class="flex items-center justify-center flex-wrap gap-1.5 py-2.5 px-2">
-          <button ${prevDisabled ? 'disabled' : ''} onclick="${onPageChangeExpr.replace('__P__', safePage - 1)}" class="h-7 px-2.5 rounded-lg text-xs font-extrabold border border-slate-200 bg-white ${prevDisabled ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 text-slate-700'}">◀</button>
-          ${btns}
-          <button ${nextDisabled ? 'disabled' : ''} onclick="${onPageChangeExpr.replace('__P__', safePage + 1)}" class="h-7 px-2.5 rounded-lg text-xs font-extrabold border border-slate-200 bg-white ${nextDisabled ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 text-slate-700'}">▶</button>
-        </div>
-      `;
+    /* ================= পেজিনেশন (অন-স্ক্রিন লিস্টে বন্ধ; শুধু Document View / Print-এ A4 অনুযায়ী) ================= */
+    function renderPaginationBar() {
+      return '';
     }
+    /* ================= ফ্লোটিং টুলটিপ হেল্পার (hover + touch press-hold) ================= */
+    let _floatTipTimer = null;
+    function showAgroFloatTip(target, text) {
+      const tip = document.getElementById('agro-float-tooltip');
+      if (!tip || !target || !text) return;
+      tip.textContent = String(text);
+      tip.classList.add('is-visible');
+      const r = target.getBoundingClientRect ? target.getBoundingClientRect() : { left: 16, top: 16, width: 32, height: 32 };
+      const top = Math.max(8, r.top - 30);
+      const left = Math.max(8, Math.min((window.innerWidth || 360) - 180, r.left + r.width / 2 - 48));
+      tip.style.top = top + 'px';
+      tip.style.left = left + 'px';
+      clearTimeout(_floatTipTimer);
+      _floatTipTimer = setTimeout(() => hideAgroFloatTip(), 1800);
+    }
+    function hideAgroFloatTip() {
+      clearTimeout(_floatTipTimer);
+      const tip = document.getElementById('agro-float-tooltip');
+      if (tip) tip.classList.remove('is-visible');
+    }
+    (function bindGlobalFloatTooltips() {
+      if (typeof document === 'undefined') return;
+      let holdTimer = null;
+      const getTipTarget = (el) => el && el.closest ? el.closest('[data-tip], button[title], a[title]') : null;
+      const getTipText = (el) => (el.getAttribute('data-tip') || el.getAttribute('title') || el.getAttribute('aria-label') || '').trim();
+      document.addEventListener('pointerover', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        const t = getTipTarget(e.target);
+        if (t) { const msg = getTipText(t); if (msg) showAgroFloatTip(t, msg); }
+      }, true);
+      document.addEventListener('pointerout', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        if (getTipTarget(e.target)) hideAgroFloatTip();
+      }, true);
+      document.addEventListener('touchstart', (e) => {
+        const t = getTipTarget(e.target);
+        clearTimeout(holdTimer);
+        if (!t) { hideAgroFloatTip(); return; }
+        const msg = getTipText(t);
+        if (!msg) return;
+        holdTimer = setTimeout(() => showAgroFloatTip(t, msg), 360);
+      }, { passive: true, capture: true });
+      document.addEventListener('touchend', () => {
+        clearTimeout(holdTimer);
+        setTimeout(() => hideAgroFloatTip(), 700);
+      }, { passive: true, capture: true });
+      document.addEventListener('touchmove', () => { clearTimeout(holdTimer); hideAgroFloatTip(); }, { passive: true, capture: true });
+    })();
 
     /* ================= স্মার্ট সবুজ ক্যালেন্ডার পিকার ================= */
     let greenCalState = { inputId: '', year: new Date().getFullYear(), month: new Date().getMonth(), selected: '', onSelectExpr: '' };
@@ -3009,7 +3382,10 @@
         totalIncome += t.totalPaid;
       });
       (state.expenses || []).forEach(ex => { totalExpense += Math.max(0, Math.round(toSafeNumber(ex.amount, 0))); });
-      const netBalance = totalIncome - totalExpense;
+      // Exact business profit/loss = Total Net Billed (Cash Paid + Due) - Total Expense
+      const totalEarned = totalIncome + totalDue;
+      const netBalance = totalEarned - totalExpense;
+      const cashBalance = totalIncome - totalExpense;
       const profitAmount = Math.max(0, netBalance);
       const lossAmount = Math.max(0, -netBalance);
 
@@ -3021,6 +3397,12 @@
       if (profitEl) {
         profitEl.textContent = fmtMoney(profitAmount);
         profitEl.className = `font-extrabold leading-tight mt-1 break-words ${profitAmount > 0 ? 'text-blue-600' : 'text-slate-400'}`;
+      }
+      const cashNoteEl = document.getElementById('sum-cash-note');
+      if (cashNoteEl) {
+        const sign = cashBalance < 0 ? '-' : '';
+        cashNoteEl.textContent = bn ? `নগদ: ${sign}${fmtMoney(Math.abs(cashBalance))}` : `Cash: ${sign}${fmtMoney(Math.abs(cashBalance))}`;
+        cashNoteEl.className = `text-[10px] font-bold leading-tight mt-0.5 break-words ${cashBalance < 0 ? 'text-rose-500' : 'text-slate-500'}`;
       }
       const lossEl = document.getElementById('sum-loss');
       if (lossEl) {
@@ -3046,21 +3428,18 @@
         }).join('');
       }
       if (typeof syncSubpageBottomBar === 'function') syncSubpageBottomBar();
+      if (typeof syncPracticeModeBanner === 'function') syncPracticeModeBanner();
       checkBackupReminder();
     }
 
     let discountPopupSearchQuery = '';
     let discountPopupSearchOpen = false;
     function getDiscountPopupRows() {
-      const q = String(discountPopupSearchQuery || '').trim().toLowerCase();
+      const q = String(discountPopupSearchQuery || '').trim();
       return (state.customers || []).filter(c => {
         const t = calcCustomerTotals(c);
         if (t.discount <= 0) return false;
-        if (!q) return true;
-        return (c.name || '').toLowerCase().includes(q)
-          || displayText(c.name || '').toLowerCase().includes(q)
-          || (c.phone || '').toLowerCase().includes(q)
-          || (c.entries || []).some(e => (e.landName || '').toLowerCase().includes(q) || displayText(e.landName || '').toLowerCase().includes(q));
+        return matchesCustomerSearch(c, q);
       });
     }
     function toggleDiscountPopupSearch() {
@@ -3146,10 +3525,7 @@
       setEl('discount-sum-amt', fmtMoney(totalDiscount));
       setEl('discount-sum-gross', fmtMoney(totalGross));
 
-      const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-      if (pageState.discount > totalPages) pageState.discount = totalPages;
-      const start = (pageState.discount - 1) * PAGE_SIZE;
-      const slice = rows.slice(start, start + PAGE_SIZE);
+      const slice = rows;
       tbody.innerHTML = slice.length ? slice.map((c, i) => {
         const t = calcCustomerTotals(c);
         const lands = (c.entries || []).map(e => displayText(e.landName || '-')).filter(Boolean).slice(0, 3).join(', ');
@@ -3210,10 +3586,7 @@
       });
 
       const totalAmt = rows.reduce((s, ex) => s + Math.max(0, Math.round(toSafeNumber(ex.amount, 0))), 0);
-      const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-      if (pageState.expense > totalPages) pageState.expense = totalPages;
-      const start = (pageState.expense - 1) * PAGE_SIZE;
-      const slice = rows.slice(start, start + PAGE_SIZE);
+      const slice = rows;
 
       const monthOpts = ['01','02','03','04','05','06','07','08','09','10','11','12'].map((m, idx) =>
         `<option value="${m}" ${expenseFilterMonth === m ? 'selected' : ''}>${bn ? BN_MONTHS[idx] : EN_MONTHS[idx]}</option>`
@@ -3322,10 +3695,7 @@
       });
 
       const totalDueAmt = rows.reduce((s, r) => s + r.due, 0);
-      const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-      if (pageState.due > totalPages) pageState.due = totalPages;
-      const start = (pageState.due - 1) * PAGE_SIZE;
-      const slice = rows.slice(start, start + PAGE_SIZE);
+      const slice = rows;
 
       const monthOpts = ['01','02','03','04','05','06','07','08','09','10','11','12'].map((m, idx) =>
         `<option value="${m}" ${dueFilterMonth === m ? 'selected' : ''}>${bn ? BN_MONTHS[idx] : EN_MONTHS[idx]}</option>`
@@ -3432,10 +3802,7 @@
       rows.sort((a, b) => b.date.localeCompare(a.date));
 
       const totalIncome = rows.reduce((s, r) => s + r.amount, 0);
-      const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-      if (pageState.income > totalPages) pageState.income = totalPages;
-      const start = (pageState.income - 1) * PAGE_SIZE;
-      const slice = rows.slice(start, start + PAGE_SIZE);
+      const slice = rows;
 
       const monthOpts = ['01','02','03','04','05','06','07','08','09','10','11','12'].map((m, idx) =>
         `<option value="${m}" ${incomeFilterMonth === m ? 'selected' : ''}>${bn ? BN_MONTHS[idx] : EN_MONTHS[idx]}</option>`
@@ -3500,6 +3867,10 @@
     /* ================= নতুন এন্ট্রি (New Entry) ================= */
     function openNewEntryModal() {
       if (!requireYearLocked()) return;
+      if (!canEnterLedgerData()) {
+        openLocalFolderSaveAsPrompt(false, true);
+        return;
+      }
       navPush('new_entry', () => openNewEntryModal());
       const bn = state.lang === 'bn';
       openModal(`
@@ -3519,9 +3890,14 @@
             </div>
             ${renderDatePickerButton('ne-date', todayISO(), 'w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold', "const p=document.getElementById('ne-date-prev'); if(p) p.textContent=formatDate(val, state.lang);")}
           </div>
-          <div>
+          <div class="relative">
             <label class="font-bold text-slate-700">${bn ? 'গ্রাহকের নাম' : 'Customer Name'} <span class="text-rose-600">*</span></label>
-            <input id="ne-name" type="text" onfocus="guardFolderOnNewEntryFocus(this)" onblur="autoConvertInputToBangla(this); checkDuplicateNameOnBlur(this.value)" placeholder="${bn ? 'গ্রাহকের নাম লিখুন' : 'Enter customer name'}" class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
+            <input id="ne-name" type="text" autocomplete="off"
+              onfocus="guardFolderOnNewEntryFocus(this); updateNewEntryNameSuggestions(this.value);"
+              oninput="updateNewEntryNameSuggestions(this.value)"
+              onblur="autoConvertInputToBangla(this); checkDuplicateNameOnBlur(this.value); setTimeout(() => hideNewEntryNameSuggestions(), 180);"
+              placeholder="${bn ? 'গ্রাহকের নাম লিখুন' : 'Enter customer name'}" class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
+            <div id="ne-name-suggest" class="hidden mt-1 rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100"></div>
             <div id="ne-dup-warn" class="hidden mt-1 text-[11px] font-bold text-amber-700"></div>
           </div>
           <div>
@@ -3542,6 +3918,38 @@
           </div>
         </div>
       `, 'max-w-full', true);
+    }
+
+    function hideNewEntryNameSuggestions() {
+      const box = document.getElementById('ne-name-suggest');
+      if (box) box.classList.add('hidden');
+    }
+    function pickNewEntrySuggestedName(cid) {
+      const c = (state.customers || []).find(x => x.id === cid);
+      if (!c) return;
+      const inp = document.getElementById('ne-name');
+      if (inp) inp.value = displayText(c.name || '');
+      const ph = document.getElementById('ne-phone');
+      if (ph && !ph.value && c.phone) ph.value = c.phone;
+      hideNewEntryNameSuggestions();
+      checkDuplicateNameOnBlur(c.name || '');
+    }
+    function updateNewEntryNameSuggestions(rawVal) {
+      const box = document.getElementById('ne-name-suggest');
+      if (!box) return;
+      const q = String(rawVal || '').trim();
+      if (!q) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      const matches = (state.customers || []).filter(c => matchesCustomerSearch(c, q)).slice(0, 8);
+      if (!matches.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      const bn = state.lang === 'bn';
+      box.innerHTML = matches.map(c => {
+        const sub = c.phone ? ` • ${bn ? toBnNum(c.phone) : c.phone}` : '';
+        return `<button type="button" onmousedown="event.preventDefault();" onclick="pickNewEntrySuggestedName('${escapeHtml(c.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-emerald-50 flex items-center justify-between gap-2 text-xs">
+          <span class="font-bold text-slate-700 truncate">${escapeHtml(displayText(c.name || ''))}<span class="text-[10px] text-slate-400 font-semibold">${escapeHtml(sub)}</span></span>
+          <span class="text-[10px] font-bold text-amber-600 shrink-0">${bn ? 'আগে আছে' : 'Exists'}</span>
+        </button>`;
+      }).join('');
+      box.classList.remove('hidden');
     }
 
     function checkDuplicateNameOnBlur(val) {
@@ -3590,9 +3998,9 @@
       };
       const payload = { id: 'c_' + Date.now(), name, phone: ph.value, settlementDiscount: 0, entries: [entry], payments: [] };
 
-      if (!hasAnyLocalFolder()) {
+      if (!canEnterLedgerData()) {
         pendingNewEntryPayload = payload;
-        showToast(bn ? 'এন্ট্রি সেভ করার আগে ব্যাকআপ ফোল্ডার তৈরি বা সিলেক্ট করুন!' : 'Create or select a backup folder before saving!');
+        showToast(bn ? 'এন্ট্রি করতে আগে Google Drive ও লোকাল ফোল্ডার বাছুন!' : 'Set up Drive & Local Folder before saving!');
         openLocalFolderSaveAsPrompt(true, true);
         return;
       }
@@ -3621,18 +4029,62 @@
     function openDuplicateNameWarningModal(existingCid, draftForm) {
       lastDuplicateDraftForm = draftForm || null;
       const bn = state.lang === 'bn';
+      const existing = (state.customers || []).find(c => c.id === existingCid);
+      const dispName = escapeHtml(displayText(existing?.name || draftForm?.name || ''));
       openModal(`
         <div class="relative text-center space-y-3 py-2">
-          <button type="button" onclick="restoreNewEntryFormWithData()" class="absolute -top-2 -right-1 text-slate-400 hover:text-slate-700 font-bold text-lg px-1.5">✕</button>
+          <button type="button" onclick="restoreNewEntryFormWithData()" class="absolute -top-2 -right-1 text-slate-400 hover:text-slate-700 font-bold text-lg px-1.5 min-w-[44px] min-h-[44px]">✕</button>
           <div class="text-3xl pt-1">⚠️</div>
           <h3 class="text-base font-extrabold text-amber-700">${bn ? 'এই নামে গ্রাহক আগেই আছে!' : 'Duplicate Customer Name!'}</h3>
-          <p class="text-xs font-semibold text-slate-600">${bn ? 'নতুন নামে এন্ট্রি করতে চাইলে নামের সাথে সংখ্যা বা শব্দ যোগ করুন, অথবা পুরোনো হিস্ট্রি খুলুন।' : 'Add a word/number to make it unique, or open existing history.'}</p>
-          <div class="grid grid-cols-2 gap-2 pt-2">
-            <button type="button" onclick="openCustomerHistory('${existingCid}')" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold">${bn ? 'হিস্ট্রি দেখুন' : 'Open History'}</button>
-            <button type="button" onclick="restoreNewEntryFormWithData()" class="py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold">${bn ? 'নাম বদলাই' : 'Edit Name'}</button>
+          <p class="text-xs font-semibold text-slate-600">${bn ? `"${dispName}" নামে পুরোনো খাতায় গ্রাহক আছে। পুরোনো এন্ট্রিতেই যোগ করবেন, না নাম বদলাবেন?` : `"${dispName}" already exists. Add to existing customer or rename?`}</p>
+          <div class="grid grid-cols-1 gap-2 pt-1">
+            <button type="button" onclick="commitNewEntryDuplicateToExisting('${existingCid}')" class="py-3 rounded-xl btn-3d btn-green text-white text-xs font-extrabold min-h-[48px]">➕ ${bn ? 'পুরোনো এন্ট্রিতেই যোগ করুন' : 'Add to Existing Customer'}</button>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="openCustomerHistory('${existingCid}')" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold min-h-[46px]">${bn ? 'হিস্ট্রি দেখুন' : 'Open History'}</button>
+              <button type="button" onclick="restoreNewEntryFormWithData()" class="py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold min-h-[46px]">${bn ? 'নাম বদলাই' : 'Edit Name'}</button>
+            </div>
           </div>
         </div>
       `, 'max-w-xs');
+    }
+
+    function commitNewEntryDuplicateToExisting(existingCid) {
+      if (!requireYearLocked()) return;
+      const bn = state.lang === 'bn';
+      const c = (state.customers || []).find(x => x.id === existingCid);
+      const d = lastDuplicateDraftForm;
+      if (!c || !d) {
+        if (c) openCustomerHistory(c.id);
+        else restoreNewEntryFormWithData();
+        return;
+      }
+      const fixedRateVal = (c.isRateFixed && toSafeNumber(c.fixedRate, 0) > 0) ? toSafeNumber(c.fixedRate, 0) : 0;
+      const entry = {
+        id: 'e_' + Date.now(),
+        date: d.date || todayISO(),
+        landName: normalizeTextForSave(d.landName) || (bn ? 'জমি' : 'Land'),
+        driverMin: toSafeNumber(d.driverMin, 0),
+        finalMin: 0,
+        rate: fixedRateVal,
+        isRateFixed: fixedRateVal > 0,
+        isDraft: true
+      };
+      if (!canEnterLedgerData()) {
+        pendingExistFolderPayload = { cid: c.id, entry, goToCalc: false };
+        showToast(bn ? 'এন্ট্রি করতে আগে Google Drive ও লোকাল ফোল্ডার বাছুন!' : 'Set up Drive & Local Folder before saving!');
+        openLocalFolderSaveAsPrompt(true, true);
+        return;
+      }
+      if (!Array.isArray(c.entries)) c.entries = [];
+      if (!c.phone && d.phone) c.phone = String(d.phone).trim();
+      c.entries.push(entry);
+      lastDuplicateDraftForm = null;
+      saveState();
+      renderHome();
+      showToast(bn
+        ? `✅ "${displayText(c.name)}"-এর পুরোনো খাতায় যোগ হয়েছে!${fixedRateVal > 0 ? ' (🔒 ₹' + toBnNum(String(fixedRateVal)) + ')' : ''}`
+        : `✅ Added to "${displayText(c.name)}"!`);
+      openCustomerHistory(c.id, false);
     }
 
     function restoreNewEntryFormWithData(d) {
@@ -3671,8 +4123,8 @@
 
     function startHandwrittenScan(source) {
       const bn = state.lang === 'bn';
-      if (!hasAnyLocalFolder()) {
-        showToast(bn ? 'আগে ব্যাকআপ ফোল্ডার তৈরি বা সিলেক্ট করুন!' : 'Create or select a backup folder first!');
+      if (!canEnterLedgerData()) {
+        showToast(bn ? 'আগে Google Drive ও লোকাল ফোল্ডার বাছুন!' : 'Set up Drive & Local Folder first!');
         openLocalFolderSaveAsPrompt(false, true);
         return;
       }
@@ -3997,6 +4449,113 @@
       });
     }
 
+    let scanFloatWin = { x: 16, y: 74, w: 280, h: 240 };
+
+    function hideFloatingScanPhotoWindow() {
+      const win = document.getElementById('sr-float-photo-win');
+      if (win) { win.classList.add('hidden'); win.innerHTML = ''; }
+    }
+
+    function renderFloatingScanPhotoWindow() {
+      const win = document.getElementById('sr-float-photo-win');
+      if (!win) return;
+      if (!scanPhotoVisible || !scanPhotoDataUrl) {
+        hideFloatingScanPhotoWindow();
+        return;
+      }
+      const bn = state.lang === 'bn';
+      const maxW = Math.max(200, (window.innerWidth || 360) - 16);
+      const maxH = Math.max(180, (window.innerHeight || 640) - 60);
+      scanFloatWin.w = Math.max(180, Math.min(maxW, scanFloatWin.w));
+      scanFloatWin.h = Math.max(160, Math.min(maxH, scanFloatWin.h));
+      scanFloatWin.x = Math.max(6, Math.min((window.innerWidth || 360) - scanFloatWin.w - 6, scanFloatWin.x));
+      scanFloatWin.y = Math.max(8, Math.min((window.innerHeight || 640) - scanFloatWin.h - 8, scanFloatWin.y));
+
+      win.style.left = scanFloatWin.x + 'px';
+      win.style.top = scanFloatWin.y + 'px';
+      win.style.width = scanFloatWin.w + 'px';
+      win.style.height = scanFloatWin.h + 'px';
+      win.classList.remove('hidden');
+
+      win.innerHTML = `
+        <div id="sr-float-drag-hdr" class="flex items-center justify-between gap-1 px-2 py-1 bg-slate-800 text-white text-[10px] font-extrabold cursor-move shrink-0">
+          <span class="truncate">✋ ${bn ? 'সরান ও জুম করুন' : 'Drag & Zoom'}</span>
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button type="button" onclick="adjustScanPhotoZoom(-0.5)" aria-label="Zoom out" class="px-1.5 py-0.5 rounded bg-slate-700 text-xs font-extrabold">−</button>
+            <span id="sr-zoom-lbl" class="min-w-[30px] text-center">${Math.round(scanZoomState.scale * 100)}%</span>
+            <button type="button" onclick="adjustScanPhotoZoom(0.5)" aria-label="Zoom in" class="px-1.5 py-0.5 rounded bg-slate-700 text-xs font-extrabold">+</button>
+            <button type="button" onclick="resetScanPhotoZoom()" aria-label="Reset zoom" class="px-1.5 py-0.5 rounded bg-slate-700 text-xs font-extrabold">↺</button>
+            <button type="button" onclick="toggleScanPhotoPreview()" aria-label="Close photo" class="px-1.5 py-0.5 rounded bg-rose-600 text-xs font-extrabold">✕</button>
+          </div>
+        </div>
+        <div id="sr-photo-wrap" class="relative flex-1 w-full overflow-hidden flex items-center justify-center bg-black touch-none select-none">
+          <img id="sr-photo-img" src="${scanPhotoDataUrl}" alt="${bn ? 'স্ক্যান করা ছবি' : 'Scanned photo'}" draggable="false"
+            style="max-width:100%; max-height:100%; object-fit:contain; transform-origin:center center; transform:translate(${scanZoomState.tx}px, ${scanZoomState.ty}px) scale(${scanZoomState.scale});" />
+        </div>
+        <div id="sr-float-resize-handle" title="${bn ? 'বড়-ছোট করুন' : 'Resize window'}" style="position:absolute; right:0; bottom:0; width:26px; height:26px; display:flex; align-items:flex-end; justify-content:flex-end; padding:3px; cursor:nwse-resize; color:#cbd5e1; font-size:13px; line-height:1; background:linear-gradient(135deg, transparent 50%, rgba(148,163,184,0.45) 50%);">◢</div>
+      `;
+      bindScanPhotoGestures();
+      bindFloatingPhotoWindowMoveResize();
+    }
+
+    function bindFloatingPhotoWindowMoveResize() {
+      const win = document.getElementById('sr-float-photo-win');
+      const hdr = document.getElementById('sr-float-drag-hdr');
+      const rsz = document.getElementById('sr-float-resize-handle');
+      if (!win) return;
+      if (hdr && !hdr._dragBound) {
+        hdr._dragBound = true;
+        let moving = false, sx = 0, sy = 0, ox = 0, oy = 0;
+        const startMove = (cx, cy, target) => {
+          if (target && target.closest && target.closest('button')) return;
+          moving = true; sx = cx; sy = cy; ox = scanFloatWin.x; oy = scanFloatWin.y;
+        };
+        const doMove = (cx, cy) => {
+          if (!moving) return;
+          scanFloatWin.x = Math.max(4, Math.min((window.innerWidth || 360) - scanFloatWin.w - 4, ox + (cx - sx)));
+          scanFloatWin.y = Math.max(4, Math.min((window.innerHeight || 640) - scanFloatWin.h - 4, oy + (cy - sy)));
+          win.style.left = scanFloatWin.x + 'px';
+          win.style.top = scanFloatWin.y + 'px';
+        };
+        const endMove = () => { moving = false; };
+        hdr.addEventListener('touchstart', (ev) => {
+          if (ev.touches.length === 1) startMove(ev.touches[0].clientX, ev.touches[0].clientY, ev.target);
+        }, { passive: true });
+        hdr.addEventListener('touchmove', (ev) => {
+          if (moving && ev.touches.length === 1) { ev.preventDefault(); doMove(ev.touches[0].clientX, ev.touches[0].clientY); }
+        }, { passive: false });
+        hdr.addEventListener('touchend', endMove);
+        hdr.addEventListener('mousedown', (ev) => startMove(ev.clientX, ev.clientY, ev.target));
+        window.addEventListener('mousemove', (ev) => doMove(ev.clientX, ev.clientY));
+        window.addEventListener('mouseup', endMove);
+      }
+      if (rsz && !rsz._rszBound) {
+        rsz._rszBound = true;
+        let resizing = false, sx = 0, sy = 0, ow = 0, oh = 0;
+        const startR = (cx, cy) => { resizing = true; sx = cx; sy = cy; ow = scanFloatWin.w; oh = scanFloatWin.h; };
+        const doR = (cx, cy) => {
+          if (!resizing) return;
+          const maxW = Math.max(180, (window.innerWidth || 360) - scanFloatWin.x - 4);
+          const maxH = Math.max(160, (window.innerHeight || 640) - scanFloatWin.y - 4);
+          scanFloatWin.w = Math.max(180, Math.min(maxW, ow + (cx - sx)));
+          scanFloatWin.h = Math.max(160, Math.min(maxH, oh + (cy - sy)));
+          win.style.width = scanFloatWin.w + 'px';
+          win.style.height = scanFloatWin.h + 'px';
+        };
+        const endR = () => { resizing = false; };
+        rsz.addEventListener('touchstart', (ev) => {
+          if (ev.touches.length === 1) { ev.preventDefault(); startR(ev.touches[0].clientX, ev.touches[0].clientY); }
+        }, { passive: false });
+        rsz.addEventListener('touchmove', (ev) => {
+          if (resizing && ev.touches.length === 1) { ev.preventDefault(); doR(ev.touches[0].clientX, ev.touches[0].clientY); }
+        }, { passive: false });
+        rsz.addEventListener('touchend', endR);
+        rsz.addEventListener('mousedown', (ev) => { ev.preventDefault(); startR(ev.clientX, ev.clientY); });
+        window.addEventListener('mousemove', (ev) => doR(ev.clientX, ev.clientY));
+        window.addEventListener('mouseup', endR);
+      }
+    }
+
     function toggleScanPhotoPreview() {
       syncCurrentScanTabDraft();
       if (!scanPhotoVisible) {
@@ -4009,7 +4568,12 @@
         resetScanPhotoZoom();
       }
       scanPhotoVisible = !scanPhotoVisible;
-      openScanReviewModal(scanReviewActiveIdx);
+      const btn = document.getElementById('btn-sr-toggle-photo');
+      if (btn) {
+        const bn = state.lang === 'bn';
+        btn.innerHTML = scanPhotoVisible ? (bn ? '🙈 ছবি লুকান' : '🙈 Hide Photo') : (bn ? '🖼️ ছবি দেখুন' : '🖼️ View Photo');
+      }
+      renderFloatingScanPhotoWindow();
     }
 
     function toggleScanRawText() {
@@ -4066,30 +4630,14 @@
         </div>
       `;
 
-      const photoPanelHtml = (scanPhotoVisible && scanPhotoDataUrl) ? `
-        <div class="rounded-xl bg-slate-900 border border-slate-700 overflow-hidden">
-          <div class="flex items-center justify-between px-2 py-1 bg-slate-800 text-white text-[10px] font-bold">
-            <span>🔍 ${bn ? '২ আঙুলে টেনে জুম করুন' : 'Pinch or tap to zoom'}</span>
-            <div class="flex items-center gap-1">
-              <button type="button" onclick="adjustScanPhotoZoom(-0.5)" aria-label="Zoom out" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs font-extrabold">−</button>
-              <span id="sr-zoom-lbl" class="min-w-[34px] text-center">${Math.round(scanZoomState.scale * 100)}%</span>
-              <button type="button" onclick="adjustScanPhotoZoom(0.5)" aria-label="Zoom in" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs font-extrabold">+</button>
-              <button type="button" onclick="resetScanPhotoZoom()" aria-label="Reset zoom" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-xs font-extrabold">↺</button>
-            </div>
-          </div>
-          <div id="sr-photo-wrap" class="w-full h-[230px] overflow-hidden flex items-center justify-center bg-black touch-none select-none">
-            <img id="sr-photo-img" src="${scanPhotoDataUrl}" alt="${bn ? 'স্ক্যান করা ছবি' : 'Scanned photo'}" draggable="false"
-              style="max-width:100%; max-height:100%; object-fit:contain; transform-origin:center center; transform:translate(${scanZoomState.tx}px, ${scanZoomState.ty}px) scale(${scanZoomState.scale});" />
-          </div>
-        </div>
-      ` : '';
+      const photoPanelHtml = '';
 
       openModal(`
         <div class="flex items-center justify-between pb-1.5 mb-2 border-b gap-2">
           <h3 class="text-sm font-extrabold text-emerald-800 truncate">✅ ${bn ? 'স্ক্যান করা নাম এডিট ও সেভ' : 'Edit & Save Scanned Entries'}</h3>
-          <button type="button" onclick="restoreNewEntryFormWithData(lastScanDraftForm)" aria-label="Close" class="bg-transparent border-0 p-0 text-slate-400 hover:text-slate-700 font-bold text-lg flex items-center justify-center min-w-[40px] min-h-[40px]">✕</button>
+          <button type="button" onclick="hideFloatingScanPhotoWindow(); scanPhotoVisible=false; restoreNewEntryFormWithData(lastScanDraftForm)" aria-label="Close" class="bg-transparent border-0 p-0 text-slate-400 hover:text-slate-700 font-bold text-lg flex items-center justify-center min-w-[40px] min-h-[40px]">✕</button>
         </div>
-        <div class="space-y-1.5 text-xs pb-44">
+        <div class="space-y-1.5 text-xs pb-24">
           ${rowSelectorHtml}
           ${photoPanelHtml}
           <div>
@@ -4118,7 +4666,9 @@
         </div>
       `, 'max-w-lg', true);
       if (scanPhotoVisible && scanPhotoDataUrl) {
-        setTimeout(() => bindScanPhotoGestures(), 10);
+        setTimeout(() => renderFloatingScanPhotoWindow(), 10);
+      } else {
+        hideFloatingScanPhotoWindow();
       }
     }
 
@@ -4150,18 +4700,20 @@
       const item = scanReviewQueue[tabIdx];
       const c = (state.customers || []).find(x => x.id === existingCid);
       if (!item || !c) { openScanReviewModal(tabIdx); return; }
+      const fixedRateVal = (c.isRateFixed && toSafeNumber(c.fixedRate, 0) > 0) ? toSafeNumber(c.fixedRate, 0) : 0;
       const entry = {
         id: 'e_' + Date.now(),
         date: item.date || todayISO(),
         landName: normalizeTextForSave(item.landName) || (bn ? 'জমি' : 'Land'),
         driverMin: toSafeNumber(item.driverMin, 0),
         finalMin: 0,
-        rate: 0,
+        rate: fixedRateVal,
+        isRateFixed: fixedRateVal > 0,
         isDraft: true
       };
-      if (!hasAnyLocalFolder()) {
+      if (!canEnterLedgerData()) {
         pendingExistFolderPayload = { cid: c.id, entry, goToCalc: false };
-        showToast(bn ? 'এন্ট্রি সেভ করার আগে ব্যাকআপ ফোল্ডার তৈরি বা সিলেক্ট করুন!' : 'Create or select a backup folder before saving!');
+        showToast(bn ? 'এন্ট্রি করতে আগে Google Drive ও লোকাল ফোল্ডার বাছুন!' : 'Set up Drive & Local Folder before saving!');
         openLocalFolderSaveAsPrompt(true, true);
         return;
       }
@@ -4175,6 +4727,7 @@
         showToast(bn ? `✅ "${displayText(c.name)}"-এ যোগ হয়েছে! বাকি ${toBnNum(scanReviewQueue.filter(r => !r.saved).length)}টি।` : `✅ Added to "${displayText(c.name)}"!`);
         openScanReviewModal(nextIdx);
       } else {
+        hideFloatingScanPhotoWindow();
         scanPhotoVisible = false; scanPhotoDataUrl = '';
         try { window.AgroTracScanner?.clearScanPreview?.(); } catch {}
         showToast(bn ? '🎉 সব এন্ট্রি সেভ হয়ে গেছে!' : '🎉 All scanned entries saved!');
@@ -4215,9 +4768,9 @@
       };
       const payload = { id: 'c_' + Date.now(), name, phone: item.phone || '', settlementDiscount: 0, entries: [entry], payments: [] };
 
-      if (!hasAnyLocalFolder()) {
+      if (!canEnterLedgerData()) {
         pendingNewEntryPayload = payload;
-        showToast(bn ? 'এন্ট্রি সেভ করার আগে ব্যাকআপ ফোল্ডার তৈরি বা সিলেক্ট করুন!' : 'Create or select a backup folder before saving!');
+        showToast(bn ? 'এন্ট্রি করতে আগে Google Drive ও লোকাল ফোল্ডার বাছুন!' : 'Set up Drive & Local Folder before saving!');
         openLocalFolderSaveAsPrompt(true, true);
         return;
       }
@@ -4231,6 +4784,7 @@
         showToast(bn ? `✅ "${displayText(name)}" সেভ হয়েছে! বাকি ${toBnNum(scanReviewQueue.filter(r => !r.saved).length)}টি।` : `✅ Saved "${displayText(name)}"!`);
         openScanReviewModal(nextIdx);
       } else {
+        hideFloatingScanPhotoWindow();
         scanPhotoVisible = false; scanPhotoDataUrl = '';
         try { window.AgroTracScanner?.clearScanPreview?.(); } catch {}
         showToast(bn ? '🎉 সব এন্ট্রি সেভ হয়ে গেছে!' : '🎉 All scanned entries saved!');
@@ -4324,13 +4878,15 @@
       if (!c) return;
       if (!(driverMin > 0)) { showToast(bn ? 'ড্রাইভার সময় (মিনিট) দিন!' : 'Enter valid Driver Time!'); return; }
 
+      const fixedRateVal = (c.isRateFixed && toSafeNumber(c.fixedRate, 0) > 0) ? toSafeNumber(c.fixedRate, 0) : 0;
       const entry = {
         id: 'e_' + Date.now(),
         date,
         landName: landName || (bn ? 'জমি' : 'Land'),
         driverMin,
         finalMin: 0,
-        rate: 0,
+        rate: fixedRateVal,
+        isRateFixed: fixedRateVal > 0,
         isDraft: true
       };
 
@@ -4345,9 +4901,9 @@
         );
         return;
       }
-      if (!hasAnyLocalFolder()) {
+      if (!canEnterLedgerData()) {
         pendingExistFolderPayload = { cid, entry, goToCalc };
-        showToast(bn ? 'এন্ট্রি সেভ করার আগে ব্যাকআপ ফোল্ডার তৈরি বা সিলেক্ট করুন!' : 'Create or select a backup folder before saving!');
+        showToast(bn ? 'এন্ট্রি করতে আগে Google Drive ও লোকাল ফোল্ডার বাছুন!' : 'Set up Drive & Local Folder before saving!');
         openLocalFolderSaveAsPrompt(true, true);
         return;
       }
@@ -4369,10 +4925,10 @@
       if (modalStack.length > 0 && String(modalStack[modalStack.length - 1].key || '').startsWith('confirm_')) {
         modalStack.pop();
       }
-      if (!hasAnyLocalFolder()) {
+      if (!canEnterLedgerData()) {
         pendingExistFolderPayload = { cid, entry, goToCalc };
         const bn = state.lang === 'bn';
-        showToast(bn ? 'এন্ট্রি সেভ করার আগে ব্যাকআপ ফোল্ডার তৈরি বা সিলেক্ট করুন!' : 'Create or select a backup folder before saving!');
+        showToast(bn ? 'এন্ট্রি করতে আগে Google Drive ও লোকাল ফোল্ডার বাছুন!' : 'Set up Drive & Local Folder before saving!');
         openLocalFolderSaveAsPrompt(true, true);
         return;
       }
@@ -4401,13 +4957,10 @@
       const bn = state.lang === 'bn';
       const t = calcCustomerTotals(c);
       const entries = c.entries || [];
-      const totalPages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
-      if (pageState.history > totalPages) pageState.history = totalPages;
-      const start = (pageState.history - 1) * PAGE_SIZE;
-      const slice = entries.slice(start, start + PAGE_SIZE);
+      const slice = entries;
 
       const callBtn = c.phone
-        ? `<a href="tel:${escapeHtml(c.phone)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-extrabold whitespace-nowrap">📞 <span>${bn ? 'কল' : 'Call'}</span></a>` : '';
+        ? `<a href="tel:${escapeHtml(c.phone)}" data-tip="${bn ? 'কল করুন' : 'Call'}" title="${bn ? 'কল করুন' : 'Call'}" aria-label="Call" class="icon-action-btn text-emerald-700 text-base">📞</a>` : '';
 
       const entryRows = slice.map((e, i) => {
         const amt = calcEntryAmount(e);
@@ -4421,52 +4974,56 @@
             <td class="px-2 py-1.5 text-center text-slate-400">—</td>
           </tr>`;
         }
+        const rateNum = toSafeNumber(e.rate, 0);
+        const isLockedEntry = Boolean(e.isRateFixed === true || (e.isRateFixed !== false && c.isRateFixed && toSafeNumber(c.fixedRate, 0) > 0));
+        const shownRate = rateNum > 0 ? rateNum : (isLockedEntry ? toSafeNumber(c.fixedRate, 0) : 0);
+        const rateBadge = shownRate > 0
+          ? `<div class="text-[10px] font-bold ${isLockedEntry ? 'text-emerald-700' : 'text-amber-700'} leading-tight">${isLockedEntry ? '🔒 ' : ''}₹${fmtNum(shownRate)}</div>`
+          : '';
         return `<tr class="${i % 2 === 0 ? 'excel-row-green' : 'excel-row-brown'} border-b border-slate-200 text-xs">
-          <td class="px-2.5 py-2 whitespace-nowrap font-bold">${formatDate(e.date)}</td>
-          <td class="px-2.5 py-2 font-semibold break-words">${escapeHtml(displayText(e.landName || '-'))}</td>
-          <td class="px-2.5 py-2 text-right font-bold whitespace-nowrap">${fmtNum(e.driverMin)}</td>
-          <td class="px-2.5 py-2 text-right font-bold whitespace-nowrap">${e.isDraft ? '<span class="text-slate-400">Draft</span>' : fmtNum(e.finalMin)}</td>
-          <td class="px-2.5 py-2 text-right font-extrabold whitespace-nowrap">${e.isDraft ? fmtMoney(0) : fmtMoney(amt)}</td>
-          <td class="px-2.5 py-2 text-center whitespace-nowrap">
-            <button type="button" onclick="openEditCalculateModal('${c.id}','${e.id}')" title="Edit & Calculate" class="px-1.5 py-0.5 text-sm hover:scale-110">🧮</button>
-            <button type="button" onclick="deleteEntryConfirm('${c.id}','${e.id}')" title="Delete" class="px-1.5 py-0.5 text-xs hover:scale-110">🗑️</button>
+          <td class="px-2 py-1.5 whitespace-nowrap font-bold">${formatDate(e.date)}</td>
+          <td class="px-2 py-1.5 font-semibold break-words">${escapeHtml(displayText(e.landName || '-'))}</td>
+          <td class="px-2 py-1.5 text-right font-bold whitespace-nowrap">${fmtNum(e.driverMin)}</td>
+          <td class="px-2 py-1.5 text-right font-bold whitespace-nowrap">${e.isDraft ? '<span class="text-slate-400">Draft</span>' : fmtNum(e.finalMin)}</td>
+          <td class="px-2 py-1.5 text-right font-extrabold whitespace-nowrap"><div>${e.isDraft ? fmtMoney(0) : fmtMoney(amt)}</div>${rateBadge}</td>
+          <td class="px-1 py-1 text-center whitespace-nowrap">
+            <button type="button" onclick="openEditCalculateModal('${c.id}','${e.id}')" data-tip="${bn ? 'হিসাব ও এডিট' : 'Calculate & Edit'}" title="${bn ? 'হিসাব ও এডিট' : 'Calculate & Edit'}" aria-label="Calculate" class="icon-action-btn text-sm">🧮</button>
+            <button type="button" onclick="deleteEntryConfirm('${c.id}','${e.id}')" data-tip="${bn ? 'মুছুন' : 'Delete'}" title="${bn ? 'মুছুন' : 'Delete'}" aria-label="Delete" class="icon-action-btn text-xs">🗑️</button>
           </td>
         </tr>`;
       }).join('');
 
-      const pagHtml = renderPaginationBar(entries.length, pageState.history, `pageState.history=__P__; openCustomerHistory('${c.id}', false)`);
-
       const headerRow1 = historyEditMode
-        ? `<div class="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-200">
-            <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-              <input id="he-cname" type="text" value="${escapeHtml(displayText(c.name))}" placeholder="${bn ? 'নাম' : 'Name'}" class="px-2.5 py-1.5 rounded-lg border border-emerald-400 text-xs font-extrabold flex-1 min-w-[140px]" />
-              <input id="he-cphone" type="tel" maxlength="10" inputmode="numeric" value="${escapeHtml(c.phone || '')}" placeholder="10 digit mobile" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold w-36 min-w-0" />
+        ? `<div class="flex items-start justify-between gap-2 pb-1.5 border-b border-slate-200">
+            <div class="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+              <input id="he-cname" type="text" value="${escapeHtml(displayText(c.name))}" placeholder="${bn ? 'নাম' : 'Name'}" class="px-2 py-1 rounded-lg border border-emerald-400 text-xs font-extrabold flex-1 min-w-[130px]" />
+              <input id="he-cphone" type="tel" maxlength="10" inputmode="numeric" value="${escapeHtml(c.phone || '')}" placeholder="10 digit mobile" class="px-2 py-1 rounded-lg border border-slate-300 text-xs font-bold w-32 min-w-0" />
             </div>
-            <button type="button" onclick="navBack()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 py-0.5 shrink-0 self-start">✕</button>
+            <button type="button" onclick="navBack()" data-tip="${bn ? 'বন্ধ করুন' : 'Close'}" aria-label="Close" class="icon-action-btn text-slate-400 hover:text-slate-700 font-bold text-lg shrink-0">✕</button>
           </div>`
-        : `<div class="flex items-start justify-between gap-2 pb-2">
-            <div class="flex-1 min-w-0 space-y-1">
-              <div class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug break-words">${escapeHtml(displayText(c.name))}</div>
-              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                ${c.phone ? `<span class="text-xs font-bold text-slate-600 whitespace-nowrap">📞 ${bn ? toBnNum(c.phone) : escapeHtml(c.phone)}</span>` : ''}
-                ${statusBadge(t.status)}
-              </div>
+        : `<div class="flex items-center justify-between gap-2 pb-1">
+            <div class="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span class="text-sm sm:text-base font-extrabold text-slate-900 leading-tight break-words">${escapeHtml(displayText(c.name))}</span>
+              ${c.phone ? `<span class="text-[11px] font-bold text-slate-500 whitespace-nowrap">📞 ${bn ? toBnNum(c.phone) : escapeHtml(c.phone)}</span>` : ''}
+              ${statusBadge(t.status)}
             </div>
-            <button type="button" onclick="navBack()" aria-label="Close" class="text-slate-400 hover:text-slate-700 font-bold text-xl px-2 py-0.5 shrink-0 self-start leading-none">✕</button>
+            <button type="button" onclick="navBack()" data-tip="${bn ? 'বন্ধ করুন' : 'Close'}" aria-label="Close" class="icon-action-btn text-slate-400 hover:text-slate-700 font-bold text-lg shrink-0">✕</button>
           </div>`;
 
       const headerRow2 = historyEditMode
-        ? `<div class="flex flex-wrap items-center gap-2 pb-2.5 mb-2.5 border-b border-slate-200">
-            <button type="button" onclick="saveHistoryInlineEdit('${c.id}')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow whitespace-nowrap">💾 <span>${bn ? 'সেভ করুন' : 'Save'}</span></button>
-            <button type="button" onclick="historyEditMode=false; openCustomerHistory('${c.id}', false)" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-extrabold whitespace-nowrap">✕ <span>${bn ? 'বাতিল' : 'Cancel'}</span></button>
+        ? `<div class="flex items-center gap-2 pb-1.5 mb-1.5 border-b border-slate-200">
+            <button type="button" onclick="saveHistoryInlineEdit('${c.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold">💾 <span>${bn ? 'সেভ' : 'Save'}</span></button>
+            <button type="button" onclick="historyEditMode=false; openCustomerHistory('${c.id}', false)" class="icon-action-btn text-slate-600 text-sm" data-tip="${bn ? 'বাতিল' : 'Cancel'}" title="${bn ? 'বাতিল' : 'Cancel'}">✕</button>
           </div>`
-        : `<div class="flex flex-wrap items-center gap-2 pb-2.5 mb-2.5 border-b border-slate-200">
-            <button type="button" onclick="handleHistoryAddAction('${c.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow whitespace-nowrap">➕ <span>${bn ? 'যোগ' : 'Add'}</span></button>
-            <button type="button" onclick="startHistoryInlineEdit('${c.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold whitespace-nowrap">✏️ <span>${bn ? 'এডিট' : 'Edit'}</span></button>
-            <button type="button" onclick="openBillPreview('${c.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold whitespace-nowrap">🧾 <span>${bn ? 'বিল' : 'Bill'}</span></button>
-            <button type="button" onclick="openExportChoiceModal('history','${c.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold whitespace-nowrap">⬇️ <span>${bn ? 'ডাউনলোড' : 'Download'}</span></button>
-            ${callBtn}
-            <button type="button" onclick="deleteCustomerConfirm('${c.id}')" title="${bn ? 'গ্রাহক মুছুন' : 'Delete Customer'}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold whitespace-nowrap">🗑️ <span>${bn ? 'মুছুন' : 'Delete'}</span></button>
+        : `<div class="flex items-center justify-between gap-1 pb-1.5 mb-1.5 border-b border-slate-200">
+            <button type="button" onclick="handleHistoryAddAction('${c.id}')" data-tip="${bn ? 'নতুন জমি যোগ' : 'Add Entry'}" title="${bn ? 'নতুন জমি যোগ' : 'Add Entry'}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow whitespace-nowrap min-h-[36px]">➕ <span>${bn ? 'যোগ' : 'Add'}</span></button>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="startHistoryInlineEdit('${c.id}')" data-tip="${bn ? 'এডিট' : 'Edit'}" title="${bn ? 'এডিট' : 'Edit'}" aria-label="Edit" class="icon-action-btn text-base">✏️</button>
+              <button type="button" onclick="openBillPreview('${c.id}')" data-tip="${bn ? 'বিল' : 'Bill'}" title="${bn ? 'বিল' : 'Bill'}" aria-label="Bill" class="icon-action-btn text-base">🧾</button>
+              <button type="button" onclick="openExportChoiceModal('history','${c.id}')" data-tip="${bn ? 'ডাউনলোড' : 'Download'}" title="${bn ? 'ডাউনলোড' : 'Download'}" aria-label="Download" class="icon-action-btn text-base">⬇️</button>
+              ${callBtn}
+              <button type="button" onclick="deleteCustomerConfirm('${c.id}')" data-tip="${bn ? 'গ্রাহক মুছুন' : 'Delete Customer'}" title="${bn ? 'গ্রাহক মুছুন' : 'Delete Customer'}" aria-label="Delete" class="icon-action-btn text-base">🗑️</button>
+            </div>
           </div>`;
 
       openModal(`
@@ -4474,19 +5031,18 @@
           ${headerRow1}
           ${headerRow2}
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-2.5 text-center text-[11px]">
-          <div class="bg-slate-50 rounded-xl p-1.5 border min-w-0"><div class="text-slate-500 font-bold break-words">${bn ? 'মোট' : 'Net'}</div><div class="font-extrabold text-slate-900 break-words">${fmtMoney(t.netTotal)}</div></div>
-          <button type="button" onclick="openEditDiscountModal('${c.id}')" title="${bn ? 'ছাড় এডিট করুন' : 'Edit Discount'}" class="bg-amber-50 hover:bg-amber-100 rounded-xl p-1.5 border border-amber-200 min-w-0 transition text-center cursor-pointer"><div class="text-amber-700 font-bold break-words flex items-center justify-center gap-1"><span>${bn ? 'ছাড়' : 'Disc'}</span><span class="text-[10px]">✏️</span></div><div class="font-extrabold text-amber-700 break-words">${fmtMoney(t.discount)}</div></button>
-          <div class="bg-emerald-50 rounded-xl p-1.5 border border-emerald-200 min-w-0"><div class="text-emerald-700 font-bold break-words">${bn ? 'জমা' : 'Paid'}</div><div class="font-extrabold text-emerald-700 break-words">${fmtMoney(t.totalPaid)}</div></div>
-          <div class="bg-rose-50 rounded-xl p-1.5 border border-rose-200 min-w-0"><div class="text-rose-700 font-bold break-words">${bn ? 'বাকি' : 'Due'}</div><div class="font-extrabold text-rose-700 break-words">${fmtMoney(t.due)}</div></div>
+        <div class="grid grid-cols-4 gap-1 mb-1.5 text-center text-[10px]">
+          <div class="bg-slate-50 rounded-lg px-1 py-1 border min-w-0"><div class="text-slate-500 font-bold leading-none">${bn ? 'মোট' : 'Net'}</div><div class="font-extrabold text-slate-900 mt-0.5 truncate">${fmtMoney(t.netTotal)}</div></div>
+          <button type="button" onclick="openEditDiscountModal('${c.id}')" data-tip="${bn ? 'ছাড় এডিট' : 'Edit Discount'}" title="${bn ? 'ছাড় এডিট' : 'Edit Discount'}" class="bg-amber-50 rounded-lg px-1 py-1 border border-amber-200 min-w-0 text-center cursor-pointer"><div class="text-amber-700 font-bold leading-none">${bn ? 'ছাড়' : 'Disc'}</div><div class="font-extrabold text-amber-700 mt-0.5 truncate">${fmtMoney(t.discount)}</div></button>
+          <div class="bg-emerald-50 rounded-lg px-1 py-1 border border-emerald-200 min-w-0"><div class="text-emerald-700 font-bold leading-none">${bn ? 'জমা' : 'Paid'}</div><div class="font-extrabold text-emerald-700 mt-0.5 truncate">${fmtMoney(t.totalPaid)}</div></div>
+          <div class="bg-rose-50 rounded-lg px-1 py-1 border border-rose-200 min-w-0"><div class="text-rose-700 font-bold leading-none">${bn ? 'বাকি' : 'Due'}</div><div class="font-extrabold text-rose-700 mt-0.5 truncate">${fmtMoney(t.due)}</div></div>
         </div>
         <div class="overflow-x-auto flex-1">
           <table class="w-full text-left border-collapse">
-            <thead><tr class="bg-slate-100 border-b-2 border-slate-300 text-xs font-extrabold text-black whitespace-nowrap"><th class="px-2.5 py-2">${bn ? 'তারিখ' : 'Date'}</th><th class="px-2.5 py-2">${bn ? 'জমি' : 'Land'}</th><th class="px-2.5 py-2 text-right">${bn ? 'ড্রাইভার' : 'Driver'}</th><th class="px-2.5 py-2 text-right">${bn ? 'ফাইনাল' : 'Final'}</th><th class="px-2.5 py-2 text-right">${bn ? 'টাকা' : 'Amount'}</th><th class="px-2.5 py-2 text-center">${bn ? 'অ্যাকশন' : 'Action'}</th></tr></thead>
+            <thead><tr class="bg-slate-100 border-b-2 border-slate-300 text-[11px] font-extrabold text-black whitespace-nowrap"><th class="px-2 py-1.5">${bn ? 'তারিখ' : 'Date'}</th><th class="px-2 py-1.5">${bn ? 'জমি' : 'Land'}</th><th class="px-2 py-1.5 text-right">${bn ? 'ড্রাইভার' : 'Driver'}</th><th class="px-2 py-1.5 text-right">${bn ? 'ফাইনাল' : 'Final'}</th><th class="px-2 py-1.5 text-right">${bn ? 'টাকা' : 'Amt'}</th><th class="px-1 py-1.5 text-center">${bn ? 'কাজ' : 'Act'}</th></tr></thead>
             <tbody>${entryRows || `<tr><td colspan="6" class="text-center py-8 text-sm text-slate-400 font-bold">No entries</td></tr>`}</tbody>
           </table>
         </div>
-        ${historyEditMode ? '' : pagHtml}
       `, 'max-w-full', true);
     }
 
@@ -4594,14 +5150,8 @@
       const bn = state.lang === 'bn';
       const tbody = document.getElementById('all-ledger-tbody');
       if (!tbody) return;
-      const q = String(allLedgerSearchQuery || '').trim().toLowerCase();
-      const rows = (state.customers || []).filter(c => {
-        if (!q) return true;
-        return (c.name || '').toLowerCase().includes(q)
-          || displayText(c.name || '').toLowerCase().includes(q)
-          || (c.phone || '').toLowerCase().includes(q)
-          || (c.entries || []).some(e => (e.landName || '').toLowerCase().includes(q) || displayText(e.landName || '').toLowerCase().includes(q));
-      });
+      const q = String(allLedgerSearchQuery || '').trim();
+      const rows = (state.customers || []).filter(c => matchesCustomerSearch(c, q));
       let sumDisc = 0, sumNet = 0, sumPaid = 0, sumDue = 0, entryCnt = 0;
       rows.forEach(c => {
         const t = calcCustomerTotals(c);
@@ -4673,25 +5223,33 @@
       const meta = metaMap[statusKey] || { icon: '📋', title: statusKey, accent: 'text-slate-900', btn: 'text-slate-700 hover:bg-slate-100' };
       const q = String(statusSearchQueries[statusKey] || '');
       openModal(`
-        <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-200">
+        <div class="flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-slate-200">
           <div class="min-w-0 flex-1">
-            <h3 class="text-base font-extrabold ${meta.accent} break-words">${meta.icon} ${meta.title} (<span id="status-popup-count">০</span>)</h3>
-            <div id="status-popup-entry-cnt" class="text-[11px] font-bold text-slate-500 mt-0.5">${bn ? 'মোট এন্ট্রি: ০টি' : 'Entries: 0'}</div>
+            <h3 class="text-sm sm:text-base font-extrabold ${meta.accent} break-words">${meta.icon} ${meta.title} (<span id="status-popup-count">০</span>)</h3>
+            <div id="status-popup-entry-cnt" class="text-[11px] font-bold text-slate-500">${bn ? 'মোট এন্ট্রি: ০টি' : 'Entries: 0'}</div>
           </div>
           <div class="flex items-center shrink-0">
-            <button id="btn-status-search-toggle" type="button" onclick="toggleStatusPopupSearch('${statusKey}')" title="${bn ? 'খুঁজুন' : 'Search'}" aria-label="${bn ? 'খুঁজুন' : 'Search'}"
-              class="min-w-[48px] min-h-[48px] p-1 flex items-center justify-center bg-transparent border-0 ${meta.btn} rounded-xl text-lg leading-none">🔍</button>
-            <button type="button" onclick="navBack()" aria-label="Close"
-              class="min-w-[48px] min-h-[48px] p-1 flex items-center justify-center text-slate-500 hover:text-slate-800 font-bold text-xl leading-none rounded-xl">✕</button>
+            <button id="btn-status-search-toggle" type="button" onclick="toggleStatusPopupSearch('${statusKey}')" data-tip="${bn ? 'খুঁজুন' : 'Search'}" title="${bn ? 'খুঁজুন' : 'Search'}" aria-label="${bn ? 'খুঁজুন' : 'Search'}"
+              class="icon-action-btn ${meta.btn} text-lg leading-none">🔍</button>
+            <button type="button" onclick="navBack()" data-tip="${bn ? 'বন্ধ করুন' : 'Close'}" aria-label="Close"
+              class="icon-action-btn text-slate-500 hover:text-slate-800 font-bold text-xl leading-none">✕</button>
           </div>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2.5 text-xs">
-          <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500 font-bold text-[11px]">${bn ? 'মোট বিল' : 'Total Net'}</div><div id="status-sum-net" class="font-extrabold text-slate-900 text-sm">${fmtMoney(0)}</div></div>
-          <div class="p-2 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-emerald-700 font-bold text-[11px]">${bn ? 'মোট জমা' : 'Total Paid'}</div><div id="status-sum-paid" class="font-extrabold text-emerald-800 text-sm">${fmtMoney(0)}</div></div>
-          <div class="p-2 rounded-xl bg-rose-50 border border-rose-200"><div class="text-rose-700 font-bold text-[11px]">${bn ? 'মোট বাকি' : 'Total Due'}</div><div id="status-sum-due" class="font-extrabold text-rose-800 text-sm">${fmtMoney(0)}</div></div>
-          <div class="p-2 rounded-xl bg-amber-50 border border-amber-200"><div class="text-amber-700 font-bold text-[11px]">${bn ? 'মোট ছাড়' : 'Discount'}</div><div id="status-sum-disc" class="font-extrabold text-amber-800 text-sm">${fmtMoney(0)}</div></div>
-        </div>
-        <div id="status-search-wrap" class="relative mb-2.5 shrink-0 ${statusSearchOpen[statusKey] ? '' : 'hidden'}">
+        ${statusKey === 'draft' ? '' : statusKey === 'unpaid' ? `<div class="grid grid-cols-3 gap-1.5 mb-2 text-xs">
+          <div class="p-1.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500 font-bold text-[10px]">${bn ? 'মোট বিল' : 'Total Net'}</div><div id="status-sum-net" class="font-extrabold text-slate-900 text-xs">${fmtMoney(0)}</div></div>
+          <div class="p-1.5 rounded-xl bg-rose-50 border border-rose-200"><div class="text-rose-700 font-bold text-[10px]">${bn ? 'মোট বাকি' : 'Total Due'}</div><div id="status-sum-due" class="font-extrabold text-rose-800 text-xs">${fmtMoney(0)}</div></div>
+          <div class="p-1.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-amber-700 font-bold text-[10px]">${bn ? 'মোট ছাড়' : 'Discount'}</div><div id="status-sum-disc" class="font-extrabold text-amber-800 text-xs">${fmtMoney(0)}</div></div>
+        </div>` : statusKey === 'paid' ? `<div class="grid grid-cols-3 gap-1.5 mb-2 text-xs">
+          <div class="p-1.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500 font-bold text-[10px]">${bn ? 'মোট বিল' : 'Total Net'}</div><div id="status-sum-net" class="font-extrabold text-slate-900 text-xs">${fmtMoney(0)}</div></div>
+          <div class="p-1.5 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-emerald-700 font-bold text-[10px]">${bn ? 'মোট জমা' : 'Total Paid'}</div><div id="status-sum-paid" class="font-extrabold text-emerald-800 text-xs">${fmtMoney(0)}</div></div>
+          <div class="p-1.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-amber-700 font-bold text-[10px]">${bn ? 'মোট ছাড়' : 'Discount'}</div><div id="status-sum-disc" class="font-extrabold text-amber-800 text-xs">${fmtMoney(0)}</div></div>
+        </div>` : `<div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-2 text-xs">
+          <div class="p-1.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500 font-bold text-[10px]">${bn ? 'মোট বিল' : 'Total Net'}</div><div id="status-sum-net" class="font-extrabold text-slate-900 text-xs">${fmtMoney(0)}</div></div>
+          <div class="p-1.5 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-emerald-700 font-bold text-[10px]">${bn ? 'মোট জমা' : 'Total Paid'}</div><div id="status-sum-paid" class="font-extrabold text-emerald-800 text-xs">${fmtMoney(0)}</div></div>
+          <div class="p-1.5 rounded-xl bg-rose-50 border border-rose-200"><div class="text-rose-700 font-bold text-[10px]">${bn ? 'মোট বাকি' : 'Total Due'}</div><div id="status-sum-due" class="font-extrabold text-rose-800 text-xs">${fmtMoney(0)}</div></div>
+          <div class="p-1.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-amber-700 font-bold text-[10px]">${bn ? 'মোট ছাড়' : 'Discount'}</div><div id="status-sum-disc" class="font-extrabold text-amber-800 text-xs">${fmtMoney(0)}</div></div>
+        </div>`}
+        <div id="status-search-wrap" class="relative mb-2 shrink-0 ${statusSearchOpen[statusKey] ? '' : 'hidden'}">
           <input id="status-popup-search" type="text" value="${escapeHtml(q)}"
             oninput="statusSearchQueries['${statusKey}']=this.value; pageState.status=1; filterStatusPopupRows('${statusKey}')"
             placeholder="${bn ? 'নাম, মোবাইল বা জমি খুঁজুন...' : 'Search name, mobile or land...'}"
@@ -4700,7 +5258,7 @@
         </div>
         <div class="overflow-x-auto flex-1 border border-slate-200 rounded-xl">
           <table class="w-full text-left border-collapse">
-            <thead class="sticky top-0 z-10"><tr class="bg-slate-100 border-b text-xs font-extrabold text-slate-700"><th class="px-2.5 py-2.5">${bn ? 'গ্রাহক ও জমি' : 'Customer & Land'}</th><th class="px-2 py-2.5 text-right">${bn ? 'বিল' : 'Net'}</th><th class="px-2 py-2.5 text-right">${bn ? 'জমা' : 'Paid'}</th><th class="px-2 py-2.5 text-right">${bn ? 'বাকি' : 'Due'}</th><th class="px-2 py-2.5 text-center">${bn ? 'স্ট্যাটাস' : 'Status'}</th></tr></thead>
+            <thead class="sticky top-0 z-10"><tr class="bg-slate-100 border-b text-xs font-extrabold text-slate-700"><th class="px-2.5 py-2">${bn ? 'গ্রাহক ও জমি' : 'Customer & Land'}</th><th class="px-2 py-2 text-right">${bn ? 'বিল' : 'Net'}</th><th class="px-2 py-2 text-right">${bn ? 'জমা' : 'Paid'}</th><th class="px-2 py-2 text-right">${bn ? 'বাকি' : 'Due'}</th><th class="px-2 py-2 text-center">${bn ? 'স্ট্যাটাস' : 'Status'}</th></tr></thead>
             <tbody id="status-popup-tbody"></tbody>
           </table>
         </div>
@@ -4712,15 +5270,11 @@
       const bn = state.lang === 'bn';
       const tbody = document.getElementById('status-popup-tbody');
       if (!tbody) return;
-      const q = String(statusSearchQueries[statusKey] || '').trim().toLowerCase();
+      const q = String(statusSearchQueries[statusKey] || '').trim();
       const rows = (state.customers || []).filter(c => {
         const t = calcCustomerTotals(c);
         if (t.status !== statusKey) return false;
-        if (!q) return true;
-        return (c.name || '').toLowerCase().includes(q)
-          || displayText(c.name || '').toLowerCase().includes(q)
-          || (c.phone || '').toLowerCase().includes(q)
-          || (c.entries || []).some(e => (e.landName || '').toLowerCase().includes(q) || displayText(e.landName || '').toLowerCase().includes(q));
+        return matchesCustomerSearch(c, q);
       });
       let sumPaid = 0, sumDue = 0, sumNet = 0, sumDisc = 0, entryCnt = 0;
       rows.forEach(c => {
@@ -4739,10 +5293,7 @@
       setEl('status-sum-due', fmtMoney(sumDue));
       setEl('status-sum-disc', fmtMoney(sumDisc));
 
-      const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-      if (pageState.status > totalPages) pageState.status = totalPages;
-      const start = (pageState.status - 1) * PAGE_SIZE;
-      const slice = rows.slice(start, start + PAGE_SIZE);
+      const slice = rows;
       tbody.innerHTML = slice.length ? slice.map((c, i) => {
         const t = calcCustomerTotals(c);
         const lands = (c.entries || []).map(e => displayText(e.landName || '-')).filter(Boolean).slice(0, 3).join(', ');
@@ -5139,9 +5690,9 @@
       const amount = Math.round(toSafeNumber(document.getElementById('ex-amt')?.value, 0));
       if (!desc || !(amount > 0)) { showToast(bn ? 'বিবরণ ও সঠিক টাকার পরিমাণ দিন!' : 'Enter description and valid amount!'); return; }
       const exPayload = { id: 'ex_' + Date.now(), date, desc, amount };
-      if (!hasAnyLocalFolder()) {
+      if (!canEnterLedgerData()) {
         pendingExpensePayload = exPayload;
-        showToast(bn ? 'খরচ সেভ করার আগে ব্যাকআপ ফোল্ডার তৈরি বা সিলেক্ট করুন!' : 'Create or select a backup folder before saving expense!');
+        showToast(bn ? 'খরচ সেভ করতে আগে Google Drive ও লোকাল ফোল্ডার বাছুন!' : 'Set up Drive & Local Folder before saving expense!');
         openLocalFolderSaveAsPrompt(true, true);
         return;
       }
@@ -5283,6 +5834,38 @@
       );
       openCustomerHistory(cid, false);
     }
+    function toggleCalcRateFixCheckbox(checked) {
+      const inp = document.getElementById('ec-rate');
+      const badge = document.getElementById('ec-rate-lock-badge');
+      const bn = state.lang === 'bn';
+      if (!inp) return;
+      if (checked) {
+        const v = toSafeNumber(inp.value, 0);
+        if (!(v > 0)) {
+          showToast(bn ? 'আগে সঠিক রেট লিখুন!' : 'Enter a valid rate first!');
+          const chk = document.getElementById('ec-rate-fix');
+          if (chk) chk.checked = false;
+          return;
+        }
+        inp.readOnly = true;
+        inp.classList.add('bg-slate-200', 'text-slate-600', 'border-slate-400', 'cursor-not-allowed');
+        inp.classList.remove('border-slate-300');
+        if (badge) {
+          badge.textContent = bn ? '🔒 লক (Read-Only)' : '🔒 Locked';
+          badge.className = 'text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300';
+        }
+      } else {
+        inp.readOnly = false;
+        inp.classList.remove('bg-slate-200', 'text-slate-600', 'border-slate-400', 'cursor-not-allowed');
+        inp.classList.add('border-slate-300');
+        if (badge) {
+          badge.textContent = bn ? '🔓 আনলক (এডিট করা যাবে)' : '🔓 Unlocked';
+          badge.className = 'text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300';
+        }
+        try { inp.focus(); } catch {}
+      }
+    }
+
     function openEditCalculateModal(cid, eid) {
       if (!requireYearLocked()) return;
       const c = state.customers.find(x => x.id === cid);
@@ -5290,13 +5873,19 @@
       if (!c || !e) return;
       navPush('edit_calc_' + eid, () => openEditCalculateModal(cid, eid));
       const bn = state.lang === 'bn';
+      const entryHasOwnOverride = (e.isRateFixed === false);
+      const custFixed = Boolean(c.isRateFixed && toSafeNumber(c.fixedRate, 0) > 0);
+      const isFixedChecked = entryHasOwnOverride ? false : (Boolean(e.isRateFixed) || custFixed);
+      const displayRate = (toSafeNumber(e.rate, 0) > 0)
+        ? e.rate
+        : (isFixedChecked ? c.fixedRate : '');
       openModal(`
-        <div class="flex items-center justify-between pb-2.5 mb-4 border-b">
+        <div class="flex items-center justify-between pb-2 mb-3 border-b">
           <h3 class="text-base font-extrabold text-blue-700">🧮 Edit & Calculate</h3>
-          <button onclick="navBack()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-1">✕</button>
+          <button onclick="navBack()" class="icon-action-btn text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
         </div>
-        <div class="space-y-3.5 text-xs max-w-md w-full mx-auto">
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="space-y-3 text-xs max-w-md w-full mx-auto">
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
             <div class="text-sm font-extrabold text-slate-900">${escapeHtml(displayText(c.name))} — ${escapeHtml(displayText(e.landName || ''))}</div>
             <div class="text-[11px] font-semibold text-slate-500 mt-0.5">${formatDate(e.date)} • ${bn ? 'ড্রাইভার সময়:' : 'Driver:'} ${fmtNum(e.driverMin)} ${bn ? 'মি.' : 'min'}</div>
           </div>
@@ -5305,8 +5894,15 @@
             <input id="ec-fmin" type="number" min="0" step="any" value="${e.isDraft ? '' : (e.finalMin || '')}" placeholder="0" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
           </div>
           <div>
-            <label class="font-bold text-slate-700">${bn ? 'রেট (₹ / মিনিট)' : 'Rate (₹ / Min)'} <span class="text-rose-600">*</span></label>
-            <input id="ec-rate" type="number" min="0" step="any" value="${e.isDraft ? '' : (e.rate || '')}" placeholder="0" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold" />
+            <div class="flex items-center justify-between gap-2">
+              <label class="font-bold text-slate-700">${bn ? 'রেট (₹ / মিনিট)' : 'Rate (₹ / Min)'} <span class="text-rose-600">*</span></label>
+              <span id="ec-rate-lock-badge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${isFixedChecked ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-amber-100 text-amber-800 border border-amber-300'}">${isFixedChecked ? (bn ? '🔒 লক (Read-Only)' : '🔒 Locked') : (bn ? '🔓 আনলক (এডিট করা যাবে)' : '🔓 Unlocked')}</span>
+            </div>
+            <input id="ec-rate" type="number" min="0" step="any" value="${displayRate}" ${isFixedChecked ? 'readonly' : ''} placeholder="0" class="w-full mt-1 px-3 py-2.5 rounded-xl border text-sm font-bold ${isFixedChecked ? 'bg-slate-200 text-slate-600 border-slate-400 cursor-not-allowed' : 'border-slate-300'}" />
+            <label class="mt-2 inline-flex items-center gap-2 cursor-pointer select-none">
+              <input id="ec-rate-fix" type="checkbox" ${isFixedChecked ? 'checked' : ''} onchange="toggleCalcRateFixCheckbox(this.checked)" class="w-4 h-4 accent-emerald-600 rounded" />
+              <span class="text-[11px] font-semibold text-slate-500">${bn ? 'Tick if final rate is fix (এই গ্রাহকের সব এন্ট্রিতেই একই রেট বসবে)' : 'Tick if final rate is fix'}</span>
+            </label>
           </div>
           <button onclick="saveEditCalculate('${cid}','${eid}')" class="w-full py-3 rounded-xl btn-3d btn-blue text-white font-extrabold text-sm">${bn ? 'হিসাব সেভ করুন' : 'Save Calculation'}</button>
         </div>
@@ -5326,12 +5922,40 @@
 
       const fminRaw = String(document.getElementById('ec-fmin')?.value ?? '').trim();
       const rateRaw = String(document.getElementById('ec-rate')?.value ?? '').trim();
+      const fixChecked = Boolean(document.getElementById('ec-rate-fix')?.checked);
       const fmin = toSafeNumber(fminRaw, 0);
       const rate = toSafeNumber(rateRaw, 0);
 
+      let propagatedCount = 0;
+      if (fixChecked && rate > 0) {
+        const wasCustFixed = Boolean(c.isRateFixed && toSafeNumber(c.fixedRate, 0) > 0);
+        const prevFixedRate = toSafeNumber(c.fixedRate, 0);
+        const isFreshLockOrRateChange = !wasCustFixed || prevFixedRate !== rate;
+        c.isRateFixed = true;
+        c.fixedRate = rate;
+        e.isRateFixed = true;
+        // Propagate fixed rate to ALL other entries of this customer:
+        // Only skip an entry if the customer was already locked to this SAME rate AND that entry was individually unlocked with its own custom rate.
+        (c.entries || []).forEach(other => {
+          if (!other || other.id === e.id) return;
+          const otherRate = toSafeNumber(other.rate, 0);
+          const otherHasCustomOverride = (!isFreshLockOrRateChange && other.isRateFixed === false && otherRate > 0);
+          if (otherHasCustomOverride) return;
+          other.rate = rate;
+          other.isRateFixed = true;
+          if (toSafeNumber(other.finalMin, 0) > 0) {
+            other.isDraft = false;
+          }
+          propagatedCount++;
+        });
+      } else {
+        // Unchecking on this individual entry unlocks ONLY this entry — keep customer's fixed rate and other locked entries intact
+        e.isRateFixed = false;
+      }
+
       if (fminRaw === '' || rateRaw === '' || !(fmin > 0) || !(rate > 0)) {
         e.finalMin = 0;
-        e.rate = 0;
+        e.rate = (fixChecked && rate > 0) ? rate : 0;
         e.isDraft = true;
       } else {
         e.finalMin = fmin;
@@ -5353,6 +5977,11 @@
         showToast(bn
           ? '✅ হিসাব আপডেট হয়েছে! আগের জমা ও ছাড় অক্ষত আছে।'
           : '✅ Updated! Previous payments & discount kept.'
+        );
+      } else if (propagatedCount > 0) {
+        showToast(bn
+          ? `✅ হিসাব সেভ হয়েছে! মোট ${toBnNum(String(propagatedCount + 1))}টি এন্ট্রিতে ₹${toBnNum(String(rate))} রেট লক হয়েছে।`
+          : `✅ Saved! Fixed rate ₹${rate} locked across ${propagatedCount + 1} entries.`
         );
       } else {
         showToast(e.isDraft
@@ -5439,17 +6068,20 @@
       const displayName = (bn ? (state.settings.ownerBn || state.settings.companyBn) : (state.settings.ownerEn || state.settings.companyEn)) || 'AgroTrac';
       const phoneStr = state.settings.phone ? (bn ? toBnNum(state.settings.phone) : state.settings.phone) : '';
       openModal(`
-        <div class="flex items-center justify-between pb-2.5 mb-4 border-b border-slate-200">
+        <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-200">
           <h3 class="text-base font-extrabold text-slate-900">⚙️ ${bn ? 'সেটিংস' : 'Settings'}</h3>
-          <button onclick="navBack()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-1">✕</button>
+          <button onclick="navBack()" class="icon-action-btn text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
         </div>
-        <div class="max-w-md w-full mx-auto space-y-4 flex-1 flex flex-col">
-          <button onclick="openProfileModal()" class="w-full py-3 px-4 rounded-2xl bg-slate-50 hover:bg-emerald-50/70 border border-slate-200/80 flex flex-col items-center text-center transition">
-            <img src="${avatar}" alt="Profile" class="w-20 h-20 rounded-full object-cover border-4 border-white shadow bg-white" />
-            <div class="mt-2 text-base font-extrabold text-slate-900">${escapeHtml(displayText(displayName))}</div>
-            ${phoneStr ? `<div class="text-xs font-bold text-slate-500 mt-0.5">📞 ${escapeHtml(phoneStr)}</div>` : ''}
-            <div class="text-[11px] font-bold text-emerald-700 mt-1">${bn ? 'প্রোফাইল এডিট করুন' : 'Edit Profile'}</div>
-          </button>
+        <div class="max-w-md w-full mx-auto space-y-3 flex-1 flex flex-col">
+          <div class="relative w-full h-44 sm:h-52 rounded-2xl overflow-hidden bg-slate-900 shadow border border-slate-200">
+            <img src="${avatar}" alt="Profile" class="w-full h-full object-cover" />
+            <div class="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/35 pointer-events-none"></div>
+            ${phoneStr ? `<div class="absolute top-2.5 left-3 text-xs sm:text-sm font-extrabold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] select-text">${escapeHtml(phoneStr)}</div>` : ''}
+            <div class="absolute top-2.5 right-3 text-sm sm:text-base font-extrabold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] text-right max-w-[60%] truncate">${escapeHtml(displayText(displayName))}</div>
+            <button type="button" onclick="openProfileModal()" class="absolute bottom-2.5 right-3 px-3 py-1 rounded-full text-[11px] font-extrabold text-white border border-white/55" style="background: rgba(0, 0, 0, 0.32); backdrop-filter: blur(4px);">
+              ${bn ? 'Edit' : 'Edit'}
+            </button>
+          </div>
           <div class="divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white overflow-hidden text-sm font-extrabold text-slate-800">
             <button onclick="openThemePopup()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-slate-50 text-left">
               <span>🎨 ${bn ? 'থিম ও ব্যাকগ্রাউন্ড' : 'Theme / BG'}</span>
@@ -6625,6 +7257,7 @@
     }
 
     function scheduleDriveAutoSync() {
+      if (isPracticeMode) return;
       if (!driveAccessToken) return;
       if (countStateRecords(state) === 0) return;
       clearTimeout(driveSyncTimer);
@@ -7072,6 +7705,10 @@
       });
       state = clean;
       saveState({ skipDriveAutoSync: true, skipLocalAutoSync: true });
+      if (!isPracticeMode && sourceLabel === 'Google Drive' && hasAnyLocalFolder()) {
+        if (getNativeFolderLabel()) saveToNativeBackupFolder(true);
+        else if (localDirHandle) writeFilesToLocalFolder(localDirHandle).catch(() => {});
+      }
       initYearStore();
       applyThemeAndBg();
       initWelcomeScreen();
@@ -7253,6 +7890,11 @@
 
     async function restoreFullFromLocalDirect() {
       const bn = state.lang === 'bn';
+      if (!hasDriveConnected()) {
+        showToast(bn ? 'আগে Google Drive থেকে ব্যাকআপ Restore করুন!' : 'Restore from Google Drive first!');
+        openDriveModal();
+        return;
+      }
       if (!hasAnyLocalFolder()) {
         showToast(bn ? 'আগে Select / Create Backup Folder থেকে ফোল্ডার বাছুন!' : 'Select a backup folder first!');
         openJsonBackupModal();
@@ -7402,11 +8044,12 @@
       const list = Array.isArray(restoreModalCtx.deletedItems) ? restoreModalCtx.deletedItems : [];
       const q = String(restoreModalCtx.searchQuery || '').trim().toLowerCase();
       const tf = String(restoreModalCtx.typeFilter || 'all');
+      // Most recently deleted item ALWAYS first!
       const sorted = [...list].sort((a, b) => {
-        const da = String(a.date || '');
-        const db = String(b.date || '');
-        if (da !== db) return db.localeCompare(da);
-        return Number(b.deletedAt || 0) - Number(a.deletedAt || 0);
+        const tsA = Number(a.deletedAt || 0);
+        const tsB = Number(b.deletedAt || 0);
+        if (tsB !== tsA) return tsB - tsA;
+        return String(b.date || '').localeCompare(String(a.date || ''));
       });
       return sorted.filter(item => {
         if (tf !== 'all' && item.type !== tf) return false;
@@ -7504,7 +8147,12 @@
           if (!Array.isArray(c.payments)) c.payments = [];
         });
         state = clean;
+        const fromDrive = restoreModalCtx && restoreModalCtx.source === 'drive';
         saveState({ skipDriveAutoSync: true, skipLocalAutoSync: true });
+        if (!isPracticeMode && fromDrive && hasAnyLocalFolder()) {
+          if (getNativeFolderLabel()) saveToNativeBackupFolder(true);
+          else if (localDirHandle) writeFilesToLocalFolder(localDirHandle).catch(() => {});
+        }
         initYearStore();
         applyThemeAndBg();
         initWelcomeScreen();
@@ -7538,49 +8186,46 @@
               : (bn ? 'ব্যাকআপ Restore ও Recycle Bin' : 'Backup Restore & Recycle Bin');
       openModal(`
         <div class="flex flex-col flex-1 min-h-0">
-          <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b ${isRecycleOnly ? 'border-yellow-300' : 'border-slate-200'} shrink-0">
-            <div class="min-w-0">
-              <h3 class="text-sm sm:text-base font-extrabold ${isRecycleOnly ? 'text-amber-950' : 'text-slate-900'} break-words">♻️ ${srcLabel}</h3>
-              <div class="text-[10px] font-semibold text-slate-500 break-words">${isRecycleOnly ? (bn ? 'উপরে Drive বা Local Folder বেছে নিয়ে নিচ থেকে Restore করুন' : 'Choose Drive or Local Folder above to restore deleted items') : (bn ? 'সম্পূর্ণ পুরনো খাতা ফেরত আনুন অথবা Recycle Bin থেকে বেছে Restore করুন' : 'Restore your full ledger backup or pick deleted items from Recycle Bin')}</div>
-            </div>
+          <div class="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b ${isRecycleOnly ? 'border-yellow-300' : 'border-slate-200'} shrink-0">
+            <h3 class="text-sm sm:text-base font-extrabold ${isRecycleOnly ? 'text-amber-950' : 'text-slate-900'} truncate">♻️ ${srcLabel}</h3>
             <div class="flex items-center gap-1 shrink-0">
               ${isRecycleOnly ? '' : `
-              <label title="${bn ? 'অন্য JSON ফাইল' : 'Pick JSON File'}" class="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-[10px] font-extrabold cursor-pointer whitespace-nowrap flex items-center">
-                📂 ${bn ? 'অন্য ফাইল' : 'File'}
+              <label title="${bn ? 'অন্য JSON ফাইল' : 'Pick JSON File'}" class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-800 text-[10px] font-extrabold cursor-pointer whitespace-nowrap flex items-center">
+                📂 ${bn ? 'ফাইল' : 'File'}
                 <input type="file" accept=".json,application/json" onchange="uploadJsonBackup(event)" class="hidden" />
               </label>`}
-              <button type="button" onclick="navBack()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 min-h-[48px] min-w-[48px] flex items-center justify-center">✕</button>
+              <button type="button" onclick="navBack()" class="icon-action-btn text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
             </div>
           </div>
 
-          <div class="max-w-2xl w-full mx-auto space-y-2.5 flex-1 flex flex-col min-h-0">
-            <div id="restore-mode-tabs" class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200 shrink-0"></div>
+          <div class="max-w-2xl w-full mx-auto space-y-1.5 flex-1 flex flex-col min-h-0">
+            <div id="restore-mode-tabs" class="${isRecycleOnly ? 'flex items-center justify-between px-1 py-0.5 shrink-0' : 'grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200 shrink-0'}"></div>
 
             <div id="restore-full-backup-panel" class="space-y-2 overflow-y-auto flex-1 pr-0.5 min-h-[200px]"></div>
 
-            <div id="restore-recycle-controls" class="space-y-2 shrink-0 hidden">
+            <div id="restore-recycle-controls" class="space-y-1.5 shrink-0 hidden">
               <div class="relative">
                 <input id="restore-search-input" type="text" value="${escapeHtml(restoreModalCtx.searchQuery || '')}"
                   oninput="filterRestoreSnapshots(this.value)"
-                  placeholder="${bn ? 'নাম, গ্রাহক, তারিখ, টাকা বা ধরন খুঁজুন...' : 'Search name, customer, date, amount, or type...'}"
-                  class="w-full pl-3 pr-8 py-2 rounded-xl bg-slate-100 border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                  placeholder="${bn ? 'খুঁজুন...' : 'Search...'}"
+                  class="w-full pl-3 pr-8 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
                 <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">🔍</span>
               </div>
 
-              <div id="restore-type-chips" class="flex flex-wrap items-center gap-1.5"></div>
+              <div id="restore-type-chips" class="flex flex-wrap items-center gap-1"></div>
 
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div id="restore-snapshot-count" class="text-[11px] font-bold text-slate-600 px-0.5"></div>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" onclick="toggleRestoreSelectAll(true)" class="min-h-[36px] px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-extrabold">${bn ? 'সব সিলেক্ট' : 'Select All'}</button>
-                  <button type="button" onclick="toggleRestoreSelectAll(false)" class="min-h-[36px] px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[10px] font-extrabold">${bn ? 'সব বাদ' : 'Clear'}</button>
+              <div class="flex items-center justify-between gap-2 text-[10px]">
+                <div id="restore-snapshot-count" class="font-bold text-slate-500"></div>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="toggleRestoreSelectAll(true)" class="text-emerald-700 font-extrabold underline bg-transparent border-0">${bn ? 'সব সিলেক্ট' : 'All'}</button>
+                  <button type="button" onclick="toggleRestoreSelectAll(false)" class="text-slate-500 font-extrabold underline bg-transparent border-0">${bn ? 'বাদ' : 'Clear'}</button>
                 </div>
               </div>
             </div>
 
-            <div id="restore-snapshot-list" class="space-y-2 overflow-y-auto flex-1 pr-0.5 min-h-[200px] hidden"></div>
+            <div id="restore-snapshot-list" class="space-y-1.5 overflow-y-auto flex-1 pr-0.5 min-h-[200px] hidden"></div>
 
-            <div id="restore-batch-bar" class="pt-2.5 border-t border-slate-200 shrink-0 space-y-2 bg-white hidden"></div>
+            <div id="restore-batch-bar" class="pt-1 shrink-0 hidden"></div>
           </div>
         </div>
       `, 'max-w-full', true);
@@ -7665,12 +8310,12 @@
         return;
       }
       bar.innerHTML = `
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" onclick="restoreSelectedDeletedItems()" ${restoreModalCtx.busy || selCount === 0 ? 'disabled' : ''} class="py-2.5 px-3 rounded-xl btn-3d btn-green text-white font-extrabold text-xs ${selCount === 0 ? 'opacity-50' : ''}">
-            ↩️ ${bn ? `Restore (${toBnNum(String(selCount))})` : `Restore (${selCount})`}
+        <div class="flex items-center justify-between gap-3 px-2 py-1">
+          <button type="button" onclick="restoreSelectedDeletedItems()" ${restoreModalCtx.busy || selCount === 0 ? 'disabled' : ''} class="inline-flex items-center gap-1 bg-transparent border-0 text-emerald-700 font-extrabold text-xs ${selCount === 0 ? 'opacity-40' : ''}">
+            <span>↩️</span><span>${bn ? `Restore (${toBnNum(String(selCount))})` : `Restore (${selCount})`}</span>
           </button>
-          <button type="button" onclick="requestBatchPermanentDelete()" ${restoreModalCtx.busy || selCount === 0 ? 'disabled' : ''} class="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow ${selCount === 0 ? 'opacity-50' : ''}">
-            🗑️ ${bn ? `স্থায়ী মুছুন (${toBnNum(String(selCount))})` : `Permanent Delete (${selCount})`}
+          <button type="button" onclick="requestBatchPermanentDelete()" ${restoreModalCtx.busy || selCount === 0 ? 'disabled' : ''} class="inline-flex items-center gap-1 bg-transparent border-0 text-rose-600 font-extrabold text-xs ${selCount === 0 ? 'opacity-40' : ''}">
+            <span>🗑️</span><span>${bn ? `স্থায়ী মুছুন (${toBnNum(String(selCount))})` : `Permanent Delete (${selCount})`}</span>
           </button>
         </div>`;
     }
@@ -7696,11 +8341,11 @@
           tabsEl.classList.remove('hidden');
           const isDrive = restoreModalCtx.source === 'drive';
           tabsEl.innerHTML = `
-            <button id="tab-deleted-drive" type="button" onclick="switchDeletedSourceTab('drive')" class="min-h-[48px] px-2 py-2 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${isDrive ? 'bg-blue-600 text-white shadow' : 'text-slate-700 hover:bg-white'}">
-              <span>☁️</span> <span>${bn ? 'Google Drive' : 'Google Drive'}</span>
+            <button id="tab-deleted-drive" type="button" onclick="switchDeletedSourceTab('drive')" class="px-1.5 py-1 bg-transparent border-0 text-xs font-extrabold flex items-center gap-1 ${isDrive ? 'text-blue-700 underline' : 'text-slate-500'}">
+              <span>☁️</span><span>${bn ? 'From Drive' : 'From Drive'}</span>
             </button>
-            <button id="tab-deleted-local" type="button" onclick="switchDeletedSourceTab('local_folder')" class="min-h-[48px] px-2 py-2 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${!isDrive ? 'bg-emerald-600 text-white shadow' : 'text-slate-700 hover:bg-white'}">
-              <span>📂</span> <span>${bn ? 'Local Folder' : 'Local Folder'}</span>
+            <button id="tab-deleted-local" type="button" onclick="switchDeletedSourceTab('local_folder')" class="px-1.5 py-1 bg-transparent border-0 text-xs font-extrabold flex items-center gap-1 ${!isDrive ? 'text-emerald-700 underline' : 'text-slate-500'}">
+              <span>📂</span><span>${bn ? 'From Local' : 'From Local'}</span>
             </button>`;
         } else {
           tabsEl.classList.remove('hidden');
@@ -8546,6 +9191,7 @@
     }
 
     function scheduleLocalFolderAutoSync() {
+      if (isPracticeMode) return;
       if (!hasAnyLocalFolder() || localSyncing) return;
       if (countStateRecords(state) === 0) return;
       clearTimeout(localSyncTimer);
@@ -8593,13 +9239,33 @@
     }
 
     function guardFolderOnNewEntryFocus(el) {
-      if (hasAnyLocalFolder()) return;
+      if (canEnterLedgerData()) return;
       const bn = state.lang === 'bn';
       if (el && typeof el.blur === 'function') {
         try { el.blur(); } catch {}
       }
-      showToast(bn ? 'আগে ব্যাকআপ ফোল্ডার তৈরি বা সিলেক্ট করুন!' : 'Create or select a backup folder first!');
+      showToast(bn ? 'আগে Google Drive ও লোকাল ফোল্ডার বাছুন!' : 'Set up Drive & Local Folder first!');
       openLocalFolderSaveAsPrompt(false, true);
+    }
+
+    function togglePracticeModeCheckbox(checked) {
+      isPracticeMode = Boolean(checked);
+      syncPracticeModeBanner();
+      const bn = state.lang === 'bn';
+      if (isPracticeMode) {
+        _returnHomeOnLocalSaveCancel = false;
+        showToast(bn ? '🧪 Practice Mode চালু! কোনো ডাটা সেভ হবে না।' : '🧪 Practice Mode ON — Data will NOT be saved.');
+        navBack();
+      }
+    }
+
+    function handleSetupPopupLocalTap() {
+      const bn = state.lang === 'bn';
+      if (!hasDriveConnected()) {
+        showToast(bn ? '⚠️ আগে ড্রাইভ সেভ করুন!' : '⚠️ Please connect Google Drive first!');
+        return;
+      }
+      openJsonBackupModal();
     }
 
     function openLocalFolderSaveAsPrompt(hasPendingEntry = true, returnHomeOnCancel = true) {
@@ -8611,19 +9277,41 @@
       _returnHomeOnLocalSaveCancel = Boolean(returnHomeOnCancel);
       navPush('local_save_as', () => openLocalFolderSaveAsPrompt(hasPendingEntry, returnHomeOnCancel));
       const bn = state.lang === 'bn';
-      const supportsPick = canPickLocalFolder();
+      const driveDone = hasDriveConnected();
       const folderLabel = getLocalFolderLabel();
       openModal(`
-        <div class="flex items-center justify-between pb-2 mb-3 border-b border-slate-200">
-          <h3 class="text-sm sm:text-base font-extrabold text-emerald-800">📂 ${bn ? 'Create / Select Folder for JSON File' : 'Create / Select Folder for JSON File'}</h3>
-          <button onclick="cancelLocalSavePrompt()" aria-label="Close" class="min-w-[48px] min-h-[48px] flex items-center justify-center text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+        <div class="flex items-center justify-between pb-2.5 mb-4 border-b border-slate-200">
+          <h3 class="text-base font-extrabold text-emerald-900">🔐 ${bn ? 'প্রয়োজনীয় সেটআপ' : 'Required Setup'}</h3>
+          <button onclick="cancelLocalSavePrompt()" aria-label="Close" class="icon-action-btn text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
         </div>
-        <p class="text-xs font-semibold text-slate-600 mb-4">${bn ? `হিসাব নিরাপদ রাখতে এন্ট্রির আগে ব্যাকআপ ফোল্ডার তৈরি বা সিলেক্ট করুন। সব হিসাব ১টি ফাইলে (${DRIVE_JSON_NAME}) অটো সেভ হবে।` : `Create or select a backup folder before adding entries. All data auto-saves in ${DRIVE_JSON_NAME}.`}</p>
-        ${folderLabel ? `<div class="mb-3 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">✅ ${escapeHtml(folderLabel)} • ${DRIVE_JSON_NAME}</div>` : ''}
-        <div class="space-y-2">
-          ${supportsPick ? `<button id="btn-prompt-pick-folder" onclick="pickLocalFolderAndSave()" class="w-full py-3 rounded-xl btn-3d btn-green text-white font-extrabold text-sm min-h-[50px]">📂 ${bn ? 'Create / Select Folder for JSON File' : 'Create / Select Folder for JSON File'}</button>` : `<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold text-center">${bn ? 'ফোল্ডার পিকার এই ব্রাউজারে সাপোর্ট করে না।' : 'Folder picker is unavailable in this browser.'}</div>`}
+        <div class="max-w-md w-full mx-auto flex-1 flex flex-col justify-center space-y-4 py-4">
+          <div class="text-center space-y-1">
+            <div class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug">${bn ? 'নতুন এন্ট্রি করতে ড্রাইভ ও লোকাল ফোল্ডার বাছুন' : 'Select Drive & Local Folder to start'}</div>
+            <div class="text-xs font-semibold text-slate-500">${driveDone
+              ? (bn ? '✅ ড্রাইভ কানেক্ট আছে। এখন লোকাল ফোল্ডার তৈরি করুন।' : '✅ Drive connected. Now create Local Folder.')
+              : (bn ? 'প্রথমে Google Drive কানেক্ট করুন, তারপর লোকাল ফোল্ডার তৈরি করুন।' : 'First connect Google Drive, then create Local Folder.')}</div>
+          </div>
+
+          <div class="space-y-3">
+            ${driveDone ? '' : `
+            <button id="btn-setup-drive-first" type="button" onclick="openDriveModal()" class="w-full py-3.5 px-4 rounded-2xl btn-3d btn-blue text-white font-extrabold text-sm min-h-[54px] flex items-center justify-center gap-2">
+              <span>☁️</span><span>${bn ? 'Login to Google Drive' : 'Login to Google Drive'}</span>
+            </button>`}
+
+            <button id="btn-prompt-pick-folder" type="button" onclick="handleSetupPopupLocalTap()" class="w-full py-3.5 px-4 rounded-2xl ${driveDone ? 'btn-3d btn-green text-white' : 'bg-slate-200 text-slate-500 border border-slate-300'} font-extrabold text-sm min-h-[54px] flex items-center justify-center gap-2">
+              <span>📂</span><span>${driveDone ? (bn ? 'ফোল্ডার তৈরি করুন' : 'Create Local Folder') : (bn ? 'লোকাল ফোল্ডার (আগে ড্রাইভ করুন)' : 'Local Folder (Drive First)')}</span>
+            </button>
+            ${folderLabel ? `<div class="text-center text-xs font-bold text-emerald-700">✅ ${escapeHtml(folderLabel)} • ${DRIVE_JSON_NAME}</div>` : ''}
+          </div>
+
+          <div class="pt-4 border-t border-slate-200 flex items-center justify-center">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none px-2 py-1.5 rounded-xl hover:bg-amber-50">
+              <input id="chk-practice-mode" type="checkbox" ${isPracticeMode ? 'checked' : ''} onchange="togglePracticeModeCheckbox(this.checked)" class="w-4 h-4 accent-amber-500 rounded" />
+              <span class="text-xs font-bold text-slate-700">Tick for practice, data not save</span>
+            </label>
+          </div>
         </div>
-      `, 'max-w-sm');
+      `, 'max-w-full', true);
     }
     function cancelLocalSavePrompt() {
       const goHome = _returnHomeOnLocalSaveCancel;
@@ -8664,6 +9352,11 @@
     }
     async function pickLocalFolderAndSave() {
       const bn = state.lang === 'bn';
+      if (!hasDriveConnected()) {
+        showToast(bn ? '⚠️ আগে Google Drive সেভ করুন!' : '⚠️ Please connect Google Drive first!');
+        openDriveModal();
+        return;
+      }
       if (hasNativeFolderPicker()) {
         try {
           window.AgroTracAndroid.pickBackupFolder();
@@ -10013,7 +10706,8 @@
         counts: { draft: 0, unpaid: 0, partial: 0, paid: 0 }
       });
       totals.totalExpense = expenseRows.reduce((s, ex) => s + ex.amount, 0);
-      totals.netProfit = totals.totalPaid - totals.totalExpense;
+      // Exact business profit = Net Billed (Paid + Due) - Total Expense
+      totals.netProfit = (totals.totalPaid + totals.totalDue) - totals.totalExpense;
       return {
         year: String(state.activeYear || todayISO().slice(0, 4)),
         generatedAt: `${todayISO()} ${nowTimeStr()}`,
@@ -10433,7 +11127,7 @@
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.font = `800 12.5px ${fontFamily}`;
-      ctx.fillText(`${bn ? 'নিট লাভ (মোট জমা − মোট খরচ)' : 'NET PROFIT (Income − Expense)'}: ${fmtMoney(t.netProfit)}`, PAD + CW / 2, y + 18);
+      ctx.fillText(`${bn ? 'নিট লাভ (মোট বিল − মোট খরচ)' : 'NET PROFIT (Net Bill − Expense)'}: ${fmtMoney(t.netProfit)}`, PAD + CW / 2, y + 18);
 
       return canvas;
     }
