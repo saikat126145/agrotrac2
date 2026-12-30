@@ -4264,7 +4264,7 @@
       const entry = {
         id: 'e_' + Date.now(),
         date,
-        landName: landName || (bn ? 'জমি' : 'Land'),
+        landName: landName || '',
         driverMin,
         finalMin: 0,
         rate: 0,
@@ -4339,7 +4339,7 @@
       const entry = {
         id: 'e_' + Date.now(),
         date: d.date || todayISO(),
-        landName: normalizeTextForSave(d.landName) || (bn ? 'জমি' : 'Land'),
+        landName: normalizeTextForSave(d.landName),
         driverMin: toSafeNumber(d.driverMin, 0),
         finalMin: 0,
         rate: fixedRateVal,
@@ -4981,7 +4981,7 @@
       const entry = {
         id: 'e_' + Date.now(),
         date: item.date || todayISO(),
-        landName: normalizeTextForSave(item.landName) || (bn ? 'জমি' : 'Land'),
+        landName: normalizeTextForSave(item.landName),
         driverMin: toSafeNumber(item.driverMin, 0),
         finalMin: 0,
         rate: fixedRateVal,
@@ -5037,7 +5037,7 @@
       const entry = {
         id: 'e_' + Date.now(),
         date,
-        landName: landName || (bn ? 'জমি' : 'Land'),
+        landName: landName || '',
         driverMin,
         finalMin: 0,
         rate: 0,
@@ -5222,7 +5222,7 @@
       const entry = {
         id: 'e_' + Date.now(),
         date,
-        landName: landName || (bn ? 'জমি' : 'Land'),
+        landName: landName || '',
         driverMin,
         finalMin: 0,
         rate: fixedRateVal,
@@ -7363,7 +7363,7 @@
         const mEl = document.getElementById('he-dmin-' + e.id);
         const fEl = document.getElementById('he-fmin-' + e.id);
         if (dEl?.value) e.date = dEl.value;
-        if (lEl) e.landName = normalizeTextForSave(lEl.value) || e.landName;
+        if (lEl) e.landName = normalizeTextForSave(lEl.value);
         if (mEl) e.driverMin = toSafeNumber(mEl.value, 0);
         if (fEl) {
           const rawF = String(fEl.value ?? '').trim();
@@ -8036,7 +8036,7 @@
         const orig = oldMap.get(eid) || {};
         const dateVal = String(row.querySelector('.be-date')?.value || orig.date || todayISO()).trim();
         const landRaw = String(row.querySelector('.be-land')?.value || '').trim();
-        const landName = landRaw ? normalizeTextForSave(landRaw) : (orig.landName || (bn ? 'জমি' : 'Land'));
+        const landName = landRaw ? normalizeTextForSave(landRaw) : '';
         const driverMin = Math.max(0, toSafeNumber(row.querySelector('.be-driver')?.value, 0));
         const finalMin = Math.max(0, toSafeNumber(row.querySelector('.be-final')?.value, 0));
         const rate = Math.max(0, toSafeNumber(row.querySelector('.be-rate')?.value, 0));
