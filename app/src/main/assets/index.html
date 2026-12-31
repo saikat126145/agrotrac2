@@ -956,6 +956,43 @@
     }
 
     let isPracticeMode = false;
+    let _realStateBackup = null;
+    function makeFreshPracticeState() {
+      const lang = (state && state.lang === 'en') ? 'en' : 'bn';
+      const yr = String(new Date().getFullYear());
+      const fresh = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      fresh.lang = lang;
+      fresh.activeYear = yr;
+      fresh.yearsStore = {};
+      fresh.customers = [];
+      fresh.expenses = [];
+      fresh.deletedItems = [];
+      fresh.driver = (typeof defaultDriverState === 'function')
+        ? defaultDriverState()
+        : { name: '', unit: 'hour', rate: 0, calculated: false, payments: [], profiles: {} };
+      return fresh;
+    }
+    function enterPracticeModeClean() {
+      if (!isPracticeMode) {
+        try { _realStateBackup = JSON.parse(JSON.stringify(state)); } catch { _realStateBackup = null; }
+      }
+      isPracticeMode = true;
+      state = makeFreshPracticeState();
+      syncPracticeModeBanner();
+      if (typeof renderHome === 'function') renderHome();
+    }
+    function restoreRealStateFromPractice() {
+      if (_realStateBackup && typeof _realStateBackup === 'object') {
+        state = _realStateBackup;
+      } else {
+        state = loadState();
+      }
+      _realStateBackup = null;
+      isPracticeMode = false;
+      if (typeof initYearStore === 'function') initYearStore();
+      syncPracticeModeBanner();
+      if (typeof renderHome === 'function') renderHome();
+    }
     function hasDriveConnected() {
       if (driveAccessToken) return true;
       if (driveUserEmail) return true;
@@ -983,8 +1020,11 @@
       }
     }
     function exitPracticeModeToSetup() {
-      isPracticeMode = false;
-      syncPracticeModeBanner();
+      if (isPracticeMode) restoreRealStateFromPractice();
+      else {
+        isPracticeMode = false;
+        syncPracticeModeBanner();
+      }
       openLocalFolderSaveAsPrompt(false, true);
     }
 
@@ -1563,37 +1603,75 @@
       const pB = normalizeNamePhoneticKey(sB);
       return Boolean(pA && pB && pA === pB);
     }
+    function isDigitOnlyQuery(queryRaw) {
+      const cleaned = toEnNum(String(queryRaw || '')).replace(/[\s\-+()]/g, '');
+      return /^\d+$/.test(cleaned);
+    }
+    function matchesPrefixNumber(numStr, queryRaw) {
+      const qDigits = toEnNum(String(queryRaw || '')).replace(/\D/g, '');
+      if (!qDigits) return true;
+      const hayDigits = toEnNum(String(numStr || '')).replace(/\D/g, '');
+      return Boolean(hayDigits && hayDigits.startsWith(qDigits));
+    }
+    function matchesPrefixText(str, queryRaw) {
+      const q = String(queryRaw || '').trim();
+      if (!q) return true;
+      if (!str) return false;
+      const raw = String(str).trim();
+      if (!raw) return false;
+
+      const qLow = q.toLowerCase();
+      const qNoSpace = qLow.replace(/\s+/g, '');
+      const rawLow = raw.toLowerCase();
+      const dispLow = String(displayText(raw) || '').trim().toLowerCase();
+
+      if (rawLow.startsWith(qLow) || dispLow.startsWith(qLow)) return true;
+      if (rawLow.replace(/\s+/g, '').startsWith(qNoSpace) || dispLow.replace(/\s+/g, '').startsWith(qNoSpace)) return true;
+
+      const qBn = String(transliterateToBangla(q) || '').trim().toLowerCase();
+      const qEn = String(transliterateToEnglish(q) || '').trim().toLowerCase();
+      const strBn = String(transliterateToBangla(raw) || '').trim().toLowerCase();
+      const strEn = String(transliterateToEnglish(raw) || '').trim().toLowerCase();
+
+      if (qBn && (strBn.startsWith(qBn) || rawLow.startsWith(qBn) || dispLow.startsWith(qBn))) return true;
+      if (qEn && (strEn.startsWith(qEn) || rawLow.startsWith(qEn) || dispLow.startsWith(qEn))) return true;
+
+      // Single-letter strict first-character check (prevents phonetic mid-word leaks)
+      if (q.length === 1) {
+        const fEn = strEn.slice(0, 1);
+        const fBn = strBn.slice(0, 1);
+        return (qEn && fEn === qEn.slice(0, 1)) || (qBn && fBn === qBn.slice(0, 1));
+      }
+
+      const qComp = normalizeNameCompactNoSpace(q);
+      const sComp = normalizeNameCompactNoSpace(raw);
+      if (qComp && sComp && sComp.startsWith(qComp)) return true;
+
+      const qPhon = normalizeNamePhoneticKey(q);
+      const sPhon = normalizeNamePhoneticKey(raw);
+      if (qPhon && sPhon && sPhon.startsWith(qPhon)) return true;
+
+      return false;
+    }
+    function matchesSmartSearch(fields, queryRaw) {
+      const q = String(queryRaw || '').trim();
+      if (!q) return true;
+      const f = fields || {};
+      if (isDigitOnlyQuery(q)) {
+        const nums = Array.isArray(f.numbers) ? f.numbers : [];
+        return nums.some(n => matchesPrefixNumber(n, q));
+      }
+      const texts = Array.isArray(f.texts) ? f.texts : [];
+      return texts.some(t => matchesPrefixText(t, q));
+    }
     function matchesCustomerSearch(c, queryRaw) {
       const q = String(queryRaw || '').trim();
       if (!q) return true;
-      const qLow = q.toLowerCase();
-      const qNoSpace = qLow.replace(/\s+/g, '');
-      const qPhon = normalizeNamePhoneticKey(q);
-      const qComp = normalizeNameCompactNoSpace(q);
-      const qFirstCharBn = transliterateToBangla(q.slice(0, 1)).toLowerCase();
-      const qFirstCharEn = transliterateToEnglish(q.slice(0, 1)).toLowerCase();
-
-      const checkStr = (str) => {
-        if (!str) return false;
-        const low = String(str).toLowerCase();
-        const disp = displayText(str).toLowerCase();
-        if (low.includes(qLow) || disp.includes(qLow)) return true;
-        if (low.replace(/\s+/g, '').includes(qNoSpace) || disp.replace(/\s+/g, '').includes(qNoSpace)) return true;
-        if (q.length === 1) {
-          const enFirst = transliterateToEnglish(str).toLowerCase().slice(0, 1);
-          const bnFirst = transliterateToBangla(str).toLowerCase().slice(0, 1);
-          if (enFirst === qFirstCharEn || bnFirst === qFirstCharBn) return true;
-        }
-        const comp = normalizeNameCompactNoSpace(str);
-        if (qComp && comp.includes(qComp)) return true;
-        const phon = normalizeNamePhoneticKey(str);
-        if (qPhon && phon.includes(qPhon)) return true;
-        return false;
-      };
-
-      if (checkStr(c?.name || '')) return true;
-      if (String(c?.phone || '').toLowerCase().includes(qNoSpace)) return true;
-      if ((c?.entries || []).some(e => checkStr(e?.landName || ''))) return true;
+      if (isDigitOnlyQuery(q)) {
+        return matchesPrefixNumber(c?.phone || '', q);
+      }
+      if (matchesPrefixText(c?.name || '', q)) return true;
+      if ((c?.entries || []).some(e => matchesPrefixText(e?.landName || '', q))) return true;
       return false;
     }
     function validateMobileOptional(raw) {
@@ -1743,9 +1821,22 @@
     function isNativeBiometricAvailable() {
       return getNativeBiometricStatus().available;
     }
+    const EXPLICIT_LOGOUT_KEY = 'agrotrac_explicit_logout_v1';
     let _silentLogoutInProgress = false;
+    let _silentLogoutTimer = null;
+    let _forceFreshGoogleSignIn = false;
+    let _googleSignInInFlight = false;
     let _postSignInRequireLocalFolder = false;
 
+    function isExplicitlyLoggedOut() {
+      try { return localStorage.getItem(EXPLICIT_LOGOUT_KEY) === '1'; } catch { return false; }
+    }
+    function setExplicitlyLoggedOut(val) {
+      try {
+        if (val) localStorage.setItem(EXPLICIT_LOGOUT_KEY, '1');
+        else localStorage.removeItem(EXPLICIT_LOGOUT_KEY);
+      } catch {}
+    }
     function getLoginProfile() {
       try {
         const raw = localStorage.getItem(LOGIN_PROFILE_KEY);
@@ -1755,8 +1846,31 @@
       } catch {}
       return null;
     }
+    function hasExistingAppDataOrStorage() {
+      if (isPracticeMode && _realStateBackup && countStateRecords(_realStateBackup) > 0) return true;
+      if (countStateRecords(state) > 0) return true;
+      if (typeof hasDriveConnected === 'function' && hasDriveConnected()) return true;
+      if (typeof hasAnyLocalFolder === 'function' && hasAnyLocalFolder()) return true;
+      return false;
+    }
     function isUserSignedIn() {
-      return Boolean(getLoginProfile());
+      if (isExplicitlyLoggedOut()) return false;
+      if (getLoginProfile()) return true;
+      // Upgrade compatibility: existing users with saved ledger data, Drive, or Local Folder stay signed in!
+      if (hasExistingAppDataOrStorage()) {
+        const src = (isPracticeMode && _realStateBackup) ? _realStateBackup : state;
+        saveLoginProfile({
+          completed: true,
+          autoMigrated: true,
+          name: src?.settings?.ownerEn || src?.settings?.ownerBn || '',
+          company: src?.settings?.companyEn || src?.settings?.companyBn || 'AgroTrac',
+          phone: src?.settings?.phone || '',
+          email: driveUserEmail || src?.settings?.email || '',
+          loggedInAt: new Date().toISOString()
+        });
+        return true;
+      }
+      return false;
     }
     function saveLoginProfile(profile) {
       try {
@@ -1845,13 +1959,11 @@
       };
       const practice = Boolean(document.getElementById('wl-practice-chk')?.checked);
       if (practice) {
-        isPracticeMode = true;
-        syncPracticeModeBanner();
+        enterPracticeModeClean();
         closeWelcomeLoginFormModal();
         document.getElementById('welcome-pin-err')?.classList.add('hidden');
         document.getElementById('welcome-screen')?.classList.add('hidden');
-        renderHome();
-        showToast(bn ? '🧪 Practice Mode চালু! কোনো ডাটা কোথাও সেভ হবে না।' : '🧪 Practice Mode ON — Data will NOT be saved anywhere.');
+        showToast(bn ? '🧪 Practice Mode চালু! নতুন খালি পেজ — কোনো ডাটা সেভ হবে না।' : '🧪 Practice Mode ON — Clean sandbox, nothing saved.');
         return;
       }
 
@@ -1866,8 +1978,11 @@
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showErr(bn ? 'সঠিক Gmail ঠিকানা লিখুন।' : 'Enter a valid Gmail address.'); return; }
 
       if (errEl) errEl.classList.add('hidden');
-      isPracticeMode = false;
-      syncPracticeModeBanner();
+      if (isPracticeMode) restoreRealStateFromPractice();
+      else { isPracticeMode = false; syncPracticeModeBanner(); }
+      setExplicitlyLoggedOut(false);
+      if (_silentLogoutTimer) { clearTimeout(_silentLogoutTimer); _silentLogoutTimer = null; }
+      _silentLogoutInProgress = false;
       saveLoginProfile({
         completed: true,
         name,
@@ -1891,9 +2006,12 @@
       document.getElementById('welcome-pin-err')?.classList.add('hidden');
       document.getElementById('welcome-screen')?.classList.add('hidden');
 
+      const forceSwitchAccount = Boolean(_forceFreshGoogleSignIn);
+      _forceFreshGoogleSignIn = false;
+      _googleSignInInFlight = true;
       _postSignInRequireLocalFolder = true;
       showToast(bn ? '☁️ এখন Gmail দিয়ে Google Drive কানেক্ট করুন...' : '☁️ Now connect Google Drive with your Gmail...');
-      setTimeout(() => connectGoogleDrive(false), 180);
+      setTimeout(() => connectGoogleDrive(forceSwitchAccount), 220);
     }
 
     function confirmFullLogoutToWelcome() {
@@ -1908,10 +2026,14 @@
     }
 
     function fullLogoutToWelcomeScreen() {
+      if (_silentLogoutTimer) { clearTimeout(_silentLogoutTimer); _silentLogoutTimer = null; }
       _silentLogoutInProgress = true;
+      _googleSignInInFlight = false;
+      _forceFreshGoogleSignIn = true;
       _postSignInRequireLocalFolder = false;
-      isPracticeMode = false;
-      syncPracticeModeBanner();
+      if (isPracticeMode) restoreRealStateFromPractice();
+      else { isPracticeMode = false; syncPracticeModeBanner(); }
+      setExplicitlyLoggedOut(true);
       clearTimeout(driveSyncTimer);
       clearTimeout(localSyncTimer);
       driveAccessToken = '';
@@ -1935,10 +2057,11 @@
       document.getElementById('welcome-pin-err')?.classList.add('hidden');
       initWelcomeScreen();
       document.getElementById('welcome-screen')?.classList.remove('hidden');
-      setTimeout(() => {
+      _silentLogoutTimer = setTimeout(() => {
+        _silentLogoutTimer = null;
         _silentLogoutInProgress = false;
-        openWelcomeLoginFormModal();
-      }, 220);
+      }, 2500);
+      setTimeout(() => openWelcomeLoginFormModal(), 240);
       showToast(state.lang === 'bn' ? '✅ সব জায়গা থেকে লগআউট হয়েছে। আবার লগইন করুন।' : '✅ Logged out from Drive & Local Folder. Sign in again.');
     }
 
@@ -1960,7 +2083,12 @@
 
       document.getElementById('welcome-pin-wrap')?.classList.toggle('hidden', !hasPin);
       document.getElementById('welcome-bio-btn')?.classList.toggle('hidden', !hasBio);
-      document.getElementById('welcome-open-btn')?.classList.toggle('hidden', hasPin || hasBio);
+      const openBtnEl = document.getElementById('welcome-open-btn');
+      if (openBtnEl) {
+        openBtnEl.classList.toggle('hidden', hasPin || hasBio);
+        openBtnEl.disabled = false;
+        openBtnEl.style.pointerEvents = 'auto';
+      }
 
       const pinInput = document.getElementById('welcome-pin-input');
       if (pinInput) pinInput.type = 'password';
@@ -2003,9 +2131,13 @@
       }
     };
     function attemptWelcomeLogin() {
+      _silentLogoutInProgress = false;
       if (!isUserSignedIn() && !isPracticeMode) {
         openWelcomeLoginFormModal();
         return;
+      }
+      if (isUserSignedIn() && isPracticeMode) {
+        restoreRealStateFromPractice();
       }
       const sec = getSecuritySettings();
       if (sec.pinEnabled && sec.pin) {
@@ -2015,8 +2147,10 @@
           return;
         }
       }
+      closeWelcomeLoginFormModal();
       document.getElementById('welcome-pin-err')?.classList.add('hidden');
       document.getElementById('welcome-screen')?.classList.add('hidden');
+      renderHome();
       if (!isPracticeMode && !hasBothStorageReady()) {
         setTimeout(() => openLocalFolderSaveAsPrompt(false, true), 200);
       }
@@ -4213,13 +4347,30 @@
       if (!box) return;
       const q = String(rawVal || '').trim();
       if (!q) { box.classList.add('hidden'); box.innerHTML = ''; return; }
-      const matches = (state.customers || []).filter(c => matchesCustomerSearch(c, q)).slice(0, 8);
-      if (!matches.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
       const bn = state.lang === 'bn';
+      const isNum = isDigitOnlyQuery(q);
+      const matches = (state.customers || [])
+        .filter(c => matchesCustomerSearch(c, q))
+        .sort((a, b) => {
+          if (isNum) return 0;
+          const aName = matchesPrefixText(a?.name || '', q) ? 0 : 1;
+          const bName = matchesPrefixText(b?.name || '', q) ? 0 : 1;
+          return aName - bName;
+        })
+        .slice(0, 10);
+      if (!matches.length) {
+        box.innerHTML = `<div class="px-3 py-2 text-[11px] font-bold text-emerald-700 bg-emerald-50/70 text-center">${bn ? '✓ এই নামে কোনো গ্রাহক নেই (নতুন নাম)' : '✓ No existing customer (New name)'}</div>`;
+        box.classList.remove('hidden');
+        return;
+      }
       box.innerHTML = matches.map(c => {
         const sub = c.phone ? ` • ${bn ? toBnNum(c.phone) : c.phone}` : '';
+        const matchedLand = (!isNum && !matchesPrefixText(c?.name || '', q))
+          ? ((c.entries || []).find(e => matchesPrefixText(e?.landName || '', q))?.landName || '')
+          : '';
+        const landHint = matchedLand ? ` • 🌱 ${displayText(matchedLand)}` : '';
         return `<button type="button" onmousedown="event.preventDefault();" onclick="pickNewEntrySuggestedName('${escapeHtml(c.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-emerald-50 flex items-center justify-between gap-2 text-xs">
-          <span class="font-bold text-slate-700 truncate">${escapeHtml(displayText(c.name || ''))}<span class="text-[10px] text-slate-400 font-semibold">${escapeHtml(sub)}</span></span>
+          <span class="font-bold text-slate-700 truncate">${escapeHtml(displayText(c.name || ''))}<span class="text-[10px] text-slate-400 font-semibold">${escapeHtml(sub + landHint)}</span></span>
           <span class="text-[10px] font-bold text-amber-600 shrink-0">${bn ? 'আগে আছে' : 'Exists'}</span>
         </button>`;
       }).join('');
@@ -5169,24 +5320,36 @@
       if (!box) return;
       const bn = state.lang === 'bn';
       const q = String(rawVal || '').trim();
-      const activeCustomers = (state.customers || []).filter(c => calcCustomerTotals(c).status !== 'paid');
+      const isNum = isDigitOnlyQuery(q);
+      const pool = q
+        ? (state.customers || [])
+        : (state.customers || []).filter(c => calcCustomerTotals(c).status !== 'paid');
       const matches = q
-        ? activeCustomers.filter(c => matchesCustomerSearch(c, q))
-        : (showAllWhenEmpty ? activeCustomers : []);
+        ? pool.filter(c => matchesCustomerSearch(c, q)).sort((a, b) => {
+            if (isNum) return 0;
+            const aName = matchesPrefixText(a?.name || '', q) ? 0 : 1;
+            const bName = matchesPrefixText(b?.name || '', q) ? 0 : 1;
+            return aName - bName;
+          })
+        : (showAllWhenEmpty ? pool : []);
       if (!matches.length) {
         box.innerHTML = q
-          ? `<div class="px-3 py-2 text-[11px] font-bold text-slate-400 text-center">${bn ? 'কোনো গ্রাহক পাওয়া যায়নি' : 'No matching customer'}</div>`
+          ? `<div class="px-3 py-2 text-[11px] font-bold text-rose-500 text-center">${bn ? '❌ এই নামে / নম্বরে কোনো গ্রাহক পাওয়া যায়নি' : '❌ No matching customer found'}</div>`
           : '';
         box.classList.toggle('hidden', !q);
         return;
       }
       box.innerHTML = matches.slice(0, 25).map(c => {
         const st = calcCustomerTotals(c).status;
-        const stLbl = st === 'draft' ? (bn ? 'ড্রাফট' : 'Draft') : st === 'partial' ? (bn ? 'আংশিক' : 'Partial') : (bn ? 'বাকি' : 'Unpaid');
-        const stCls = st === 'draft' ? 'text-slate-600 bg-slate-100' : st === 'partial' ? 'text-amber-800 bg-amber-100' : 'text-rose-700 bg-rose-100';
+        const stLbl = st === 'paid' ? (bn ? 'পরিশোধিত' : 'Paid') : st === 'draft' ? (bn ? 'ড্রাফট' : 'Draft') : st === 'partial' ? (bn ? 'আংশিক' : 'Partial') : (bn ? 'বাকি' : 'Unpaid');
+        const stCls = st === 'paid' ? 'text-emerald-800 bg-emerald-100' : st === 'draft' ? 'text-slate-600 bg-slate-100' : st === 'partial' ? 'text-amber-800 bg-amber-100' : 'text-rose-700 bg-rose-100';
         const sub = c.phone ? ` • ${bn ? toBnNum(c.phone) : c.phone}` : '';
+        const matchedLand = (q && !isNum && !matchesPrefixText(c?.name || '', q))
+          ? ((c.entries || []).find(e => matchesPrefixText(e?.landName || '', q))?.landName || '')
+          : '';
+        const landHint = matchedLand ? ` • 🌱 ${displayText(matchedLand)}` : '';
         return `<button type="button" onmousedown="event.preventDefault();" onclick="pickExistCustSuggestion('${escapeHtml(c.id)}')" class="w-full px-3 py-2 text-left hover:bg-amber-50 flex items-center justify-between gap-2 text-xs min-h-[42px]">
-          <span class="font-bold text-slate-800 truncate">${escapeHtml(displayText(c.name || ''))}<span class="text-[10px] text-slate-400 font-semibold">${escapeHtml(sub)}</span></span>
+          <span class="font-bold text-slate-800 truncate">${escapeHtml(displayText(c.name || ''))}<span class="text-[10px] text-slate-400 font-semibold">${escapeHtml(sub + landHint)}</span></span>
           <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${stCls} shrink-0">${stLbl}</span>
         </button>`;
       }).join('');
@@ -5469,14 +5632,8 @@
       }
       navPush('all_ledger_popup', () => openAllLedgerPopup(false));
       const bn = state.lang === 'bn';
-      const q = String(allLedgerSearchQuery || '').trim().toLowerCase();
-      const rows = (state.customers || []).filter(c => {
-        if (!q) return true;
-        return (c.name || '').toLowerCase().includes(q)
-          || displayText(c.name || '').toLowerCase().includes(q)
-          || (c.phone || '').toLowerCase().includes(q)
-          || (c.entries || []).some(e => (e.landName || '').toLowerCase().includes(q) || displayText(e.landName || '').toLowerCase().includes(q));
-      });
+      const q = String(allLedgerSearchQuery || '').trim();
+      const rows = (state.customers || []).filter(c => matchesCustomerSearch(c, q));
       let sumGross = 0, sumDisc = 0, sumNet = 0, sumPaid = 0, sumDue = 0, entryCnt = 0;
       rows.forEach(c => {
         const t = calcCustomerTotals(c);
@@ -6501,18 +6658,18 @@
       if (!inp || !box) return;
       const d = ensureDriverState();
       if (d.calculated) { box.classList.add('hidden'); return; }
-      const q = String(inp.value || '').trim().toLowerCase();
-      const qBn = (typeof transliterateToBangla === 'function') ? transliterateToBangla(q).toLowerCase() : q;
+      const bn = state.lang === 'bn';
+      const q = String(inp.value || '').trim();
       const names = getAllKnownDriverNames();
-      const matches = names.filter(nm => {
-        if (!q) return true;
-        const low = nm.toLowerCase();
-        const en = (typeof transliterateToEnglish === 'function') ? transliterateToEnglish(nm).toLowerCase() : low;
-        return low.includes(q) || low.includes(qBn) || en.includes(q);
-      });
+      const matches = q ? names.filter(nm => matchesPrefixText(nm, q)) : names;
       if (!matches.length) {
-        box.classList.add('hidden');
-        box.innerHTML = '';
+        if (q) {
+          box.innerHTML = `<div class="px-3 py-2 text-[11px] font-bold text-indigo-700 bg-indigo-50/70 text-center">${bn ? '✓ এই নামে কোনো ড্রাইভার নেই (নতুন)' : '✓ No existing driver (New)'}</div>`;
+          box.classList.remove('hidden');
+        } else {
+          box.classList.add('hidden');
+          box.innerHTML = '';
+        }
         return;
       }
       box.innerHTML = matches.map(nm => {
@@ -7043,31 +7200,48 @@
       const driverDisplayName = resolvedTarget ? displayText(resolvedTarget) : (bn ? 'ড্রাইভার' : 'Driver');
       const durTxt = formatDriverDuration(fin.stats, fin.unit, bn);
       const safeTargetAttr = escapeHtml(resolvedTarget).replace(/'/g, '&#39;');
+      const hasAdvances = fin.advances.length > 0;
+      const totalPaidAll = fin.directPaid + fin.advancePaid;
+
+      const advSection = hasAdvances ? `
+        <div class="rounded-xl border border-amber-200 bg-white overflow-hidden print-avoid-break">
+          <div class="px-3.5 py-2 bg-amber-50 border-b border-amber-200 flex items-center justify-between text-xs font-extrabold text-amber-900">
+            <span>${bn ? 'অগ্রিম (Advance Pay)' : 'Advance Pay'}</span>
+            <span>${fmtMoney(fin.advancePaid)}</span>
+          </div>
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-amber-100 text-[10px] font-bold text-amber-800/80 uppercase">
+                <th class="px-3.5 py-1.5">${bn ? 'তারিখ' : 'Date'}</th>
+                <th class="px-2 py-1.5">${bn ? 'বিবরণ' : 'Description'}</th>
+                <th class="px-3.5 py-1.5 text-right">${bn ? 'টাকা' : 'Amount'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${fin.advances.map((a, idx) => `
+                <tr class="${idx > 0 ? 'border-t border-amber-50' : ''} text-xs">
+                  <td class="px-3.5 py-2 font-semibold text-slate-700 whitespace-nowrap">${formatDate(a.date)}</td>
+                  <td class="px-2 py-2 font-medium text-slate-600 break-words">${escapeHtml(displayText(a.desc || 'Advance'))}</td>
+                  <td class="px-3.5 py-2 text-right font-extrabold text-amber-800 whitespace-nowrap">${fmtMoney(a.amount)}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>` : '';
 
       const payRows = fin.payments.length
         ? fin.payments.map((p, idx) => `
-          <tr class="border-b border-slate-200 text-xs ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'}">
-            <td class="px-2 py-1.5 font-bold whitespace-nowrap">${formatDate(p.date)}</td>
-            <td class="px-2 py-1.5 text-slate-600 font-semibold">${p.time ? escapeHtml(p.time) : (bn ? 'পেমেন্ট' : 'Payment')}</td>
-            <td class="px-2 py-1.5 text-right font-extrabold text-emerald-700 whitespace-nowrap">${fmtMoney(p.amount)}</td>
-          </tr>`).join('')
-        : `<tr><td colspan="3" class="px-2 py-3 text-center text-xs font-bold text-slate-400">${bn ? 'কোনো পেমেন্ট নেই' : 'No payments'}</td></tr>`;
-
-      const advRows = fin.advances.length
-        ? fin.advances.map((a, idx) => `
-          <tr class="border-b border-amber-100 text-xs ${idx % 2 === 0 ? 'bg-amber-50/40' : 'bg-white'}">
-            <td class="px-2 py-1.5 font-bold whitespace-nowrap">${formatDate(a.date)}</td>
-            <td class="px-2 py-1.5 font-semibold text-amber-900">
-              <div>${bn ? 'Advance Pay' : 'Advance Pay'}</div>
-              <div class="text-[10px] text-slate-500">${escapeHtml(displayText(a.desc))}</div>
+          <tr class="${idx > 0 ? 'border-t border-slate-100' : ''} text-xs">
+            <td class="px-3.5 py-2 font-semibold text-slate-800 whitespace-nowrap">
+              ${formatDate(p.date)}
+              ${p.time ? `<span class="text-[10px] font-normal text-slate-400 ml-1.5">${escapeHtml(p.time)}</span>` : ''}
             </td>
-            <td class="px-2 py-1.5 text-right font-extrabold text-amber-800 whitespace-nowrap">${fmtMoney(a.amount)}</td>
+            <td class="px-3.5 py-2 text-right font-extrabold text-emerald-700 whitespace-nowrap">${fmtMoney(p.amount)}</td>
           </tr>`).join('')
-        : `<tr><td colspan="3" class="px-2 py-3 text-center text-xs font-bold text-slate-400">${bn ? 'কোনো Advance Pay নেই' : 'No Advance Pay'}</td></tr>`;
+        : `<tr><td colspan="2" class="px-3.5 py-3 text-center text-xs font-semibold text-slate-400">${bn ? 'এখনো কোনো পেমেন্ট নেই' : 'No payments yet'}</td></tr>`;
 
       openModal(`
-        <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-2.5 border-b no-print shrink-0">
-          <h3 class="text-base font-extrabold text-indigo-900 min-w-0 break-words">🧾 ${bn ? 'ড্রাইভার বিল' : 'Driver Bill'}</h3>
+        <div class="flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-3 border-b border-slate-200 no-print shrink-0">
+          <h3 class="text-base font-extrabold text-slate-900 min-w-0 break-words">🧾 ${bn ? 'ড্রাইভার বিল' : 'Driver Bill'}</h3>
           <div class="flex items-center gap-0.5 shrink-0">
             <button id="btn-drv-bill-edit" type="button" onclick="editDriverFromBill('${safeTargetAttr}')" title="${bn ? 'এডিট' : 'Edit'}" aria-label="Edit driver bill"
               class="icon-action-btn text-slate-700 hover:bg-slate-100 rounded-lg text-base">✏️</button>
@@ -7082,77 +7256,73 @@
           </div>
         </div>
 
-        <div class="max-w-2xl w-full mx-auto space-y-2.5 print-bw overflow-y-auto pb-4 flex-1">
-          <div class="px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/80 flex flex-wrap items-start justify-between gap-2 print-avoid-break">
-            <div class="flex items-start gap-2.5 min-w-0 flex-1">
-              <img src="${getAssetObjectUrl(AGROTRAC_LOGO_URL)}" alt="AgroTrac" class="w-11 h-11 rounded-full object-cover border-2 border-white shadow bg-white shrink-0 mt-0.5" />
-              <div class="min-w-0 flex flex-col leading-snug">
+        <div class="max-w-lg w-full mx-auto space-y-3 print-bw overflow-y-auto pb-5 flex-1">
+          <!-- Receipt Header -->
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-white flex items-start justify-between gap-3 print-avoid-break">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <img src="${getAssetObjectUrl(AGROTRAC_LOGO_URL)}" alt="AgroTrac" class="w-10 h-10 rounded-full object-cover border border-slate-200 bg-white shrink-0" />
+              <div class="min-w-0 leading-snug">
                 <div class="text-sm font-extrabold text-slate-900 break-words">${escapeHtml((bn ? state.settings.companyBn : state.settings.companyEn) || 'AgroTrac')}</div>
-                ${(bn ? state.settings.ownerBn : state.settings.ownerEn) ? `<div class="text-[11px] font-semibold text-slate-500 break-words">${escapeHtml(displayText(bn ? state.settings.ownerBn : state.settings.ownerEn))}</div>` : ''}
-                ${state.settings.phone ? `<div class="text-[11px] font-semibold text-slate-400 whitespace-nowrap">📞 ${escapeHtml(bn ? toBnNum(state.settings.phone) : state.settings.phone)}</div>` : ''}
+                ${state.settings.phone ? `<div class="text-[11px] font-semibold text-slate-500 whitespace-nowrap">${escapeHtml(bn ? toBnNum(state.settings.phone) : state.settings.phone)}</div>` : ''}
               </div>
             </div>
-            <div class="text-left sm:text-right min-w-0 leading-tight">
-              <div class="text-[10px] font-extrabold uppercase tracking-wide text-indigo-700">Driver Bill</div>
-              <div class="text-sm sm:text-base font-extrabold text-slate-900 break-words mt-0.5">${escapeHtml(driverDisplayName)}</div>
-              <div class="text-[10px] font-bold text-slate-500 mt-0.5">${escapeHtml(getDriverScopeBadgeText(bn))}</div>
+            <div class="text-right min-w-0 leading-snug shrink-0">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">${bn ? 'ড্রাইভার বিল' : 'Driver Bill'}</div>
+              <div class="text-sm font-extrabold text-slate-900 break-words">${escapeHtml(driverDisplayName)}</div>
+              <div class="text-[10px] font-semibold text-slate-500">${escapeHtml(getDriverScopeBadgeText(bn))}</div>
             </div>
           </div>
 
-          <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 grid grid-cols-3 gap-2 text-center print-avoid-break">
-            <div>
-              <div class="text-[10px] font-bold text-indigo-700">${bn ? 'মোট সময়' : 'Total Time'}</div>
-              <div class="text-xs sm:text-sm font-extrabold text-indigo-950">${durTxt}</div>
-              <div class="text-[9.5px] font-semibold text-slate-500">(${fmtNum(fin.stats.totalMin)} ${bn ? 'মি.' : 'min'})</div>
+          <!-- 1. Work Summary -->
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-2 text-xs print-avoid-break">
+            <div class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide">${bn ? '১. কাজের হিসাব' : '1. Work Summary'}</div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-slate-600">${bn ? 'মোট সময়' : 'Total Time'}</span>
+              <span class="font-extrabold text-slate-900 text-right">${durTxt} <span class="text-[10px] font-semibold text-slate-500">(${fmtNum(fin.stats.totalMin)} ${bn ? 'মি.' : 'min'})</span></span>
             </div>
-            <div>
-              <div class="text-[10px] font-bold text-indigo-700">${bn ? 'রেট' : 'Rate'} (${getDriverUnitLabel(fin.unit, bn)})</div>
-              <div class="text-xs sm:text-sm font-extrabold text-indigo-950">${fmtMoney(fin.rate)}</div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-slate-600">${bn ? 'রেট' : 'Rate'}</span>
+              <span class="font-extrabold text-slate-900">${fmtMoney(fin.rate)} / ${getDriverUnitLabel(fin.unit, bn)}</span>
             </div>
-            <div>
-              <div class="text-[10px] font-bold text-indigo-700">${bn ? 'মোট প্রাপ্য' : 'Total Payable'}</div>
-              <div class="text-xs sm:text-sm font-extrabold text-slate-900">${fmtMoney(fin.totalAmount)}</div>
+            <div class="pt-2 border-t border-dashed border-slate-300 flex items-center justify-between gap-2">
+              <span class="font-extrabold text-slate-900">${bn ? 'মোট বিল' : 'Total Bill'}</span>
+              <span class="text-base font-extrabold text-indigo-900">${fmtMoney(fin.totalAmount)}</span>
             </div>
           </div>
 
-          <div class="border border-slate-200 rounded-xl overflow-hidden print-avoid-break">
-            <div class="px-2.5 py-1.5 bg-slate-100 border-b border-slate-200 text-xs font-extrabold text-slate-800 flex items-center justify-between">
-              <span>📜 ${bn ? 'তারিখ অনুযায়ী পেমেন্ট হিস্টোরি' : 'Date-wise Payment History'}</span>
+          <!-- 2. Advance Pay (shown only when present) -->
+          ${advSection}
+
+          <!-- 3. Payment History -->
+          <div class="rounded-xl border border-slate-200 bg-white overflow-hidden print-avoid-break">
+            <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs font-extrabold text-slate-800">
+              <span>${bn ? (hasAdvances ? '৩. সরাসরি পেমেন্ট' : '২. সরাসরি পেমেন্ট') : (hasAdvances ? '3. Payments' : '2. Payments')}</span>
               <span class="text-emerald-700">${fmtMoney(fin.directPaid)}</span>
             </div>
             <table class="w-full text-left border-collapse">
-              <thead><tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold text-slate-600"><th class="px-2 py-1">${bn ? 'তারিখ' : 'Date'}</th><th class="px-2 py-1">${bn ? 'সময় / বিবরণ' : 'Time / Note'}</th><th class="px-2 py-1 text-right">${bn ? 'টাকা' : 'Amount'}</th></tr></thead>
+              <thead>
+                <tr class="border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase">
+                  <th class="px-3.5 py-1.5">${bn ? 'তারিখ' : 'Date'}</th>
+                  <th class="px-3.5 py-1.5 text-right">${bn ? 'টাকা' : 'Amount'}</th>
+                </tr>
+              </thead>
               <tbody>${payRows}</tbody>
             </table>
           </div>
 
-          <div class="border border-amber-200 rounded-xl overflow-hidden print-avoid-break">
-            <div class="px-2.5 py-1.5 bg-amber-100/80 border-b border-amber-200 text-xs font-extrabold text-amber-950 flex items-center justify-between">
-              <span>💸 ${bn ? 'Advance Pay (তারিখ অনুযায়ী)' : 'Advance Pay (Date-wise)'}</span>
-              <span class="text-amber-800">${fmtMoney(fin.advancePaid)}</span>
-            </div>
-            <table class="w-full text-left border-collapse">
-              <thead><tr class="bg-amber-50/60 border-b border-amber-200 text-[10px] font-extrabold text-amber-900"><th class="px-2 py-1">${bn ? 'তারিখ' : 'Date'}</th><th class="px-2 py-1">${bn ? 'বিবরণ' : 'Description'}</th><th class="px-2 py-1 text-right">${bn ? 'টাকা' : 'Amount'}</th></tr></thead>
-              <tbody>${advRows}</tbody>
-            </table>
-          </div>
-
-          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs print-avoid-break">
+          <!-- 4. Final Balance Box -->
+          <div class="p-3.5 rounded-2xl border border-slate-200 bg-white space-y-2 text-xs print-avoid-break">
             <div class="flex items-center justify-between font-bold text-slate-700">
-              <span>${bn ? `মোট হিসাব (${getDriverUnitLabel(fin.unit, bn)} অনুযায়ী)` : `Total Bill (${getDriverUnitLabel(fin.unit, bn)})`}</span>
+              <span>${bn ? 'মোট বিল' : 'Total Bill'}</span>
               <span class="text-sm text-slate-900">${fmtMoney(fin.totalAmount)}</span>
             </div>
-            <div class="flex items-center justify-between font-bold text-emerald-700">
-              <span>− ${bn ? 'মোট পেমেন্ট (Paid)' : 'Total Paid'}</span>
-              <span>− ${fmtMoney(fin.directPaid)}</span>
+            <div class="flex items-center justify-between font-bold text-emerald-700 gap-2">
+              <span>${bn ? 'মোট পরিশোধ' : 'Total Paid'}${hasAdvances ? ` <span class="text-[10px] font-semibold text-slate-500">(${bn ? 'পেমেন্ট' : 'Pay'} ${fmtMoney(fin.directPaid)} + ${bn ? 'অগ্রিম' : 'Adv'} ${fmtMoney(fin.advancePaid)})</span>` : ''}</span>
+              <span class="whitespace-nowrap">− ${fmtMoney(totalPaidAll)}</span>
             </div>
-            <div class="flex items-center justify-between font-bold text-amber-700">
-              <span>− Advance Pay</span>
-              <span>− ${fmtMoney(fin.advancePaid)}</span>
-            </div>
-            <div class="p-2.5 rounded-xl ${fin.due > 0 ? 'bg-rose-50 border border-rose-200 text-rose-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'} flex items-center justify-between">
-              <span class="text-xs sm:text-sm font-extrabold">${bn ? 'বর্তমানে ড্রাইভার আর পাবে' : 'Current Balance Payable'}</span>
-              <span class="text-base sm:text-lg font-extrabold">${fmtMoney(fin.due)}</span>
+            <div class="mt-1 p-3 rounded-xl ${fin.due > 0 ? 'bg-rose-50 border border-rose-200 text-rose-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'} flex items-center justify-between">
+              <span class="text-xs sm:text-sm font-extrabold">${bn ? 'বর্তমানে বাকি (Due)' : 'Balance Due'}</span>
+              <span class="text-lg font-extrabold">${fmtMoney(fin.due)}</span>
             </div>
           </div>
         </div>
@@ -7180,6 +7350,8 @@
       const fin = getDriverFinancials({ scope, driverName: resolved ? resolved : null });
       const driverName = resolved ? displayText(resolved) : (bn ? 'ড্রাইভার' : 'Driver');
       const durTxt = formatDriverDuration(fin.stats, fin.unit, bn);
+      const hasAdvances = fin.advances.length > 0;
+      const totalPaidAll = fin.directPaid + fin.advancePaid;
 
       if (document.fonts && document.fonts.ready) {
         try { await document.fonts.ready; } catch {}
@@ -7193,7 +7365,7 @@
       const logoImg = await loadImg(getAssetObjectUrl(AGROTRAC_LOGO_URL));
 
       const fontFamily = "'Inter', 'Noto Sans Bengali', sans-serif";
-      const W = 720, PAD = 24, CONTENT_W = W - PAD * 2;
+      const W = 680, PAD = 28, CONTENT_W = W - PAD * 2;
       const roundRect = (ctx, x, y, w, h, r) => {
         const rr = Math.min(r, w / 2, h / 2);
         ctx.beginPath();
@@ -7205,12 +7377,13 @@
         ctx.closePath();
       };
 
-      const headerH = 92;
-      const infoH = 74;
-      const payBoxH = 44 + Math.max(1, fin.payments.length) * 28;
-      const advBoxH = 44 + Math.max(1, fin.advances.length) * 32;
-      const sumH = 148;
-      const totalH = PAD + headerH + 14 + infoH + 14 + payBoxH + 14 + advBoxH + 14 + sumH + PAD;
+      const headerH = 88;
+      const workH = 114;
+      const advBoxH = hasAdvances ? (46 + fin.advances.length * 32) : 0;
+      const payBoxH = 46 + Math.max(1, fin.payments.length) * 32;
+      const sumH = 132;
+      const gap = 16;
+      const totalH = PAD + headerH + gap + workH + (hasAdvances ? gap + advBoxH : 0) + gap + payBoxH + gap + sumH + PAD;
 
       const scale = 2;
       const canvas = document.createElement('canvas');
@@ -7222,101 +7395,116 @@
       ctx.fillRect(0, 0, W, totalH);
 
       let y = PAD;
-      ctx.fillStyle = '#f8fafc'; roundRect(ctx, PAD, y, CONTENT_W, headerH, 14); ctx.fill();
-      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.stroke();
-
-      let tx = PAD + 16;
+      // Header
+      ctx.fillStyle = '#ffffff'; roundRect(ctx, PAD, y, CONTENT_W, headerH, 14); ctx.fill();
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.4; ctx.stroke();
+      let tx = PAD + 18;
       if (logoImg) {
-        ctx.save(); ctx.beginPath(); ctx.arc(PAD + 42, y + headerH / 2, 26, 0, Math.PI * 2); ctx.clip();
-        ctx.drawImage(logoImg, PAD + 16, y + headerH / 2 - 26, 52, 52); ctx.restore();
-        tx = PAD + 80;
+        ctx.save(); ctx.beginPath(); ctx.arc(PAD + 40, y + headerH / 2, 23, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(logoImg, PAD + 17, y + headerH / 2 - 23, 46, 46); ctx.restore();
+        tx = PAD + 74;
       }
-      ctx.textAlign = 'left'; ctx.fillStyle = '#0f172a'; ctx.font = `800 18px ${fontFamily}`;
-      ctx.fillText((bn ? state.settings.companyBn : state.settings.companyEn) || 'AgroTrac', tx, y + 34);
-      const ownerTxt = (bn ? state.settings.ownerBn : state.settings.ownerEn) || '';
-      if (ownerTxt) { ctx.fillStyle = '#475569'; ctx.font = `600 12px ${fontFamily}`; ctx.fillText(displayText(ownerTxt), tx, y + 54); }
-      if (state.settings.phone) { ctx.fillStyle = '#64748b'; ctx.font = `600 11.5px ${fontFamily}`; ctx.fillText(`📞 ${bn ? toBnNum(state.settings.phone) : state.settings.phone}`, tx, y + 72); }
+      ctx.textAlign = 'left'; ctx.fillStyle = '#0f172a'; ctx.font = `800 17px ${fontFamily}`;
+      ctx.fillText((bn ? state.settings.companyBn : state.settings.companyEn) || 'AgroTrac', tx, y + 38);
+      if (state.settings.phone) {
+        ctx.fillStyle = '#64748b'; ctx.font = `600 12px ${fontFamily}`;
+        ctx.fillText(bn ? toBnNum(state.settings.phone) : state.settings.phone, tx, y + 58);
+      }
+      ctx.textAlign = 'right'; ctx.fillStyle = '#4338ca'; ctx.font = `800 11px ${fontFamily}`;
+      ctx.fillText(bn ? 'ড্রাইভার বিল' : 'DRIVER BILL', W - PAD - 18, y + 28);
+      ctx.fillStyle = '#0f172a'; ctx.font = `800 17px ${fontFamily}`;
+      ctx.fillText(driverName, W - PAD - 18, y + 52);
+      ctx.fillStyle = '#64748b'; ctx.font = `600 11px ${fontFamily}`;
+      ctx.fillText(getDriverScopeBadgeText(bn), W - PAD - 18, y + 70);
 
-      ctx.textAlign = 'right'; ctx.fillStyle = '#4338ca'; ctx.font = `800 12px ${fontFamily}`;
-      ctx.fillText('DRIVER BILL', W - PAD - 16, y + 30);
-      ctx.fillStyle = '#0f172a'; ctx.font = `800 17px ${fontFamily}`; ctx.fillText(driverName, W - PAD - 16, y + 54);
-      ctx.fillStyle = '#64748b'; ctx.font = `600 11px ${fontFamily}`; ctx.fillText(getDriverScopeBadgeText(bn), W - PAD - 16, y + 72);
-
-      y += headerH + 14;
-      ctx.fillStyle = '#eef2ff'; roundRect(ctx, PAD, y, CONTENT_W, infoH, 12); ctx.fill();
-      ctx.strokeStyle = '#c7d2fe'; ctx.lineWidth = 1.2; ctx.stroke();
-      const colW = CONTENT_W / 3;
-      const drawStat = (cx, lbl, val, sub) => {
-        ctx.textAlign = 'center'; ctx.fillStyle = '#4338ca'; ctx.font = `700 11px ${fontFamily}`; ctx.fillText(lbl, cx, y + 24);
-        ctx.fillStyle = '#1e1b4b'; ctx.font = `800 16px ${fontFamily}`; ctx.fillText(val, cx, y + 46);
-        if (sub) { ctx.fillStyle = '#64748b'; ctx.font = `600 10.5px ${fontFamily}`; ctx.fillText(sub, cx, y + 62); }
+      // 1. Work Summary
+      y += headerH + gap;
+      ctx.fillStyle = '#f8fafc'; roundRect(ctx, PAD, y, CONTENT_W, workH, 14); ctx.fill();
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.textAlign = 'left'; ctx.fillStyle = '#64748b'; ctx.font = `800 11px ${fontFamily}`;
+      ctx.fillText(bn ? '১. কাজের হিসাব' : '1. WORK SUMMARY', PAD + 18, y + 24);
+      const drawWorkRow = (ry, lbl, val, bold = false, col = '#0f172a') => {
+        ctx.textAlign = 'left'; ctx.fillStyle = bold ? '#0f172a' : '#475569'; ctx.font = `${bold ? '800' : '600'} 13px ${fontFamily}`;
+        ctx.fillText(lbl, PAD + 18, ry);
+        ctx.textAlign = 'right'; ctx.fillStyle = col; ctx.font = `800 ${bold ? '16px' : '13px'} ${fontFamily}`;
+        ctx.fillText(val, W - PAD - 18, ry);
       };
-      drawStat(PAD + colW * 0.5, bn ? 'মোট সময়' : 'Total Time', durTxt, `(${fmtNum(fin.stats.totalMin)} ${bn ? 'মি.' : 'min'})`);
-      drawStat(PAD + colW * 1.5, `${bn ? 'রেট' : 'Rate'} (${getDriverUnitLabel(fin.unit, bn)})`, fmtMoney(fin.rate), '');
-      drawStat(PAD + colW * 2.5, bn ? 'মোট প্রাপ্য' : 'Total Payable', fmtMoney(fin.totalAmount), '');
+      drawWorkRow(y + 48, bn ? 'মোট সময়' : 'Total Time', `${durTxt} (${fmtNum(fin.stats.totalMin)} ${bn ? 'মি.' : 'min'})`);
+      drawWorkRow(y + 72, bn ? 'রেট' : 'Rate', `${fmtMoney(fin.rate)} / ${getDriverUnitLabel(fin.unit, bn)}`);
+      ctx.strokeStyle = '#cbd5e1'; ctx.setLineDash([5, 4]); ctx.beginPath();
+      ctx.moveTo(PAD + 18, y + 83); ctx.lineTo(W - PAD - 18, y + 83); ctx.stroke(); ctx.setLineDash([]);
+      drawWorkRow(y + 102, bn ? 'মোট বিল' : 'Total Bill', fmtMoney(fin.totalAmount), true, '#312e81');
 
-      y += infoH + 14;
-      ctx.fillStyle = '#ffffff'; roundRect(ctx, PAD, y, CONTENT_W, payBoxH, 12); ctx.fill();
-      ctx.strokeStyle = '#cbd5e1'; ctx.stroke();
-      ctx.fillStyle = '#f1f5f9'; roundRect(ctx, PAD + 1, y + 1, CONTENT_W - 2, 34, 11); ctx.fill();
-      ctx.textAlign = 'left'; ctx.fillStyle = '#0f172a'; ctx.font = `800 12.5px ${fontFamily}`;
-      ctx.fillText(bn ? 'তারিখ অনুযায়ী পেমেন্ট হিস্টোরি' : 'Date-wise Payment History', PAD + 14, y + 22);
-      ctx.textAlign = 'right'; ctx.fillStyle = '#047857'; ctx.fillText(fmtMoney(fin.directPaid), W - PAD - 14, y + 22);
-
-      let py = y + 54;
-      if (fin.payments.length) {
-        fin.payments.forEach((p, idx) => {
-          if (idx > 0) { ctx.strokeStyle = '#f1f5f9'; ctx.beginPath(); ctx.moveTo(PAD + 14, py - 16); ctx.lineTo(W - PAD - 14, py - 16); ctx.stroke(); }
-          ctx.textAlign = 'left'; ctx.fillStyle = '#334155'; ctx.font = `700 12px ${fontFamily}`;
-          ctx.fillText(`${formatDate(p.date)}${p.time ? ' (' + p.time + ')' : ''}`, PAD + 14, py);
-          ctx.textAlign = 'right'; ctx.fillStyle = '#047857'; ctx.font = `800 12.5px ${fontFamily}`;
-          ctx.fillText(fmtMoney(p.amount), W - PAD - 14, py);
-          py += 28;
-        });
-      } else {
-        ctx.textAlign = 'center'; ctx.fillStyle = '#94a3b8'; ctx.font = `700 12px ${fontFamily}`;
-        ctx.fillText(bn ? 'কোনো পেমেন্ট নেই' : 'No payments', W / 2, py);
-      }
-
-      y += payBoxH + 14;
-      ctx.fillStyle = '#fffbeb'; roundRect(ctx, PAD, y, CONTENT_W, advBoxH, 12); ctx.fill();
-      ctx.strokeStyle = '#fcd34d'; ctx.stroke();
-      ctx.fillStyle = '#fef3c7'; roundRect(ctx, PAD + 1, y + 1, CONTENT_W - 2, 34, 11); ctx.fill();
-      ctx.textAlign = 'left'; ctx.fillStyle = '#78350f'; ctx.font = `800 12.5px ${fontFamily}`;
-      ctx.fillText(bn ? 'Advance Pay (তারিখ অনুযায়ী)' : 'Advance Pay (Date-wise)', PAD + 14, y + 22);
-      ctx.textAlign = 'right'; ctx.fillStyle = '#b45309'; ctx.fillText(fmtMoney(fin.advancePaid), W - PAD - 14, y + 22);
-
-      let ay = y + 54;
-      if (fin.advances.length) {
+      // 2. Advance Pay (optional)
+      if (hasAdvances) {
+        y += workH + gap;
+        ctx.fillStyle = '#ffffff'; roundRect(ctx, PAD, y, CONTENT_W, advBoxH, 12); ctx.fill();
+        ctx.strokeStyle = '#fcd34d'; ctx.stroke();
+        ctx.fillStyle = '#fffbeb'; roundRect(ctx, PAD + 1, y + 1, CONTENT_W - 2, 36, 11); ctx.fill();
+        ctx.textAlign = 'left'; ctx.fillStyle = '#78350f'; ctx.font = `800 12.5px ${fontFamily}`;
+        ctx.fillText(bn ? '২. অগ্রিম (Advance Pay)' : '2. Advance Pay', PAD + 18, y + 24);
+        ctx.textAlign = 'right'; ctx.fillStyle = '#b45309'; ctx.fillText(fmtMoney(fin.advancePaid), W - PAD - 18, y + 24);
+        let ay = y + 58;
         fin.advances.forEach((a, idx) => {
-          if (idx > 0) { ctx.strokeStyle = '#fde68a'; ctx.beginPath(); ctx.moveTo(PAD + 14, ay - 16); ctx.lineTo(W - PAD - 14, ay - 16); ctx.stroke(); }
-          ctx.textAlign = 'left'; ctx.fillStyle = '#78350f'; ctx.font = `700 12px ${fontFamily}`;
-          ctx.fillText(`${formatDate(a.date)} — Advance Pay (${displayText(a.desc)})`, PAD + 14, ay);
+          if (idx > 0) { ctx.strokeStyle = '#fef3c7'; ctx.beginPath(); ctx.moveTo(PAD + 18, ay - 20); ctx.lineTo(W - PAD - 18, ay - 20); ctx.stroke(); }
+          ctx.textAlign = 'left'; ctx.fillStyle = '#334155'; ctx.font = `600 12px ${fontFamily}`;
+          const desc = displayText(a.desc || 'Advance').slice(0, 38);
+          ctx.fillText(`${formatDate(a.date)}  •  ${desc}`, PAD + 18, ay);
           ctx.textAlign = 'right'; ctx.fillStyle = '#b45309'; ctx.font = `800 12.5px ${fontFamily}`;
-          ctx.fillText(fmtMoney(a.amount), W - PAD - 14, ay);
+          ctx.fillText(fmtMoney(a.amount), W - PAD - 18, ay);
           ay += 32;
         });
+        y += advBoxH;
       } else {
-        ctx.textAlign = 'center'; ctx.fillStyle = '#b45309'; ctx.font = `700 12px ${fontFamily}`;
-        ctx.fillText(bn ? 'কোনো Advance Pay নেই' : 'No Advance Pay', W / 2, ay);
+        y += workH;
       }
 
-      y += advBoxH + 14;
-      ctx.fillStyle = '#f8fafc'; roundRect(ctx, PAD, y, CONTENT_W, sumH, 14); ctx.fill();
+      // 3. Payments
+      y += gap;
+      ctx.fillStyle = '#ffffff'; roundRect(ctx, PAD, y, CONTENT_W, payBoxH, 12); ctx.fill();
       ctx.strokeStyle = '#cbd5e1'; ctx.stroke();
-      const drawSumLine = (sy, lbl, val, col) => {
-        ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.font = `700 13px ${fontFamily}`; ctx.fillText(lbl, PAD + 18, sy);
-        ctx.textAlign = 'right'; ctx.font = `800 13.5px ${fontFamily}`; ctx.fillText(val, W - PAD - 18, sy);
-      };
-      drawSumLine(y + 28, bn ? `মোট হিসাব (${getDriverUnitLabel(fin.unit, bn)})` : `Total Bill (${getDriverUnitLabel(fin.unit, bn)})`, fmtMoney(fin.totalAmount), '#1e293b');
-      drawSumLine(y + 52, `− ${bn ? 'মোট পেমেন্ট (Paid)' : 'Total Paid'}`, `− ${fmtMoney(fin.directPaid)}`, '#047857');
-      drawSumLine(y + 76, `− Advance Pay`, `− ${fmtMoney(fin.advancePaid)}`, '#b45309');
+      ctx.fillStyle = '#f8fafc'; roundRect(ctx, PAD + 1, y + 1, CONTENT_W - 2, 36, 11); ctx.fill();
+      ctx.textAlign = 'left'; ctx.fillStyle = '#0f172a'; ctx.font = `800 12.5px ${fontFamily}`;
+      ctx.fillText(bn ? (hasAdvances ? '৩. সরাসরি পেমেন্ট' : '২. সরাসরি পেমেন্ট') : (hasAdvances ? '3. Payments' : '2. Payments'), PAD + 18, y + 24);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#047857'; ctx.fillText(fmtMoney(fin.directPaid), W - PAD - 18, y + 24);
+      let py = y + 58;
+      if (fin.payments.length) {
+        fin.payments.forEach((p, idx) => {
+          if (idx > 0) { ctx.strokeStyle = '#f1f5f9'; ctx.beginPath(); ctx.moveTo(PAD + 18, py - 20); ctx.lineTo(W - PAD - 18, py - 20); ctx.stroke(); }
+          ctx.textAlign = 'left'; ctx.fillStyle = '#334155'; ctx.font = `600 12px ${fontFamily}`;
+          ctx.fillText(`${formatDate(p.date)}${p.time ? '  (' + p.time + ')' : ''}`, PAD + 18, py);
+          ctx.textAlign = 'right'; ctx.fillStyle = '#047857'; ctx.font = `800 13px ${fontFamily}`;
+          ctx.fillText(fmtMoney(p.amount), W - PAD - 18, py);
+          py += 32;
+        });
+      } else {
+        ctx.textAlign = 'center'; ctx.fillStyle = '#94a3b8'; ctx.font = `600 12px ${fontFamily}`;
+        ctx.fillText(bn ? 'এখনো কোনো পেমেন্ট নেই' : 'No payments yet', W / 2, py);
+      }
 
-      ctx.fillStyle = fin.due > 0 ? '#ffe4e6' : '#d1fae5'; roundRect(ctx, PAD + 14, y + 92, CONTENT_W - 28, 42, 10); ctx.fill();
+      // 4. Final Summary Box
+      y += payBoxH + gap;
+      ctx.fillStyle = '#ffffff'; roundRect(ctx, PAD, y, CONTENT_W, sumH, 14); ctx.fill();
+      ctx.strokeStyle = '#cbd5e1'; ctx.stroke();
+      ctx.textAlign = 'left'; ctx.fillStyle = '#334155'; ctx.font = `700 13px ${fontFamily}`;
+      ctx.fillText(bn ? 'মোট বিল' : 'Total Bill', PAD + 18, y + 30);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#0f172a'; ctx.font = `800 14px ${fontFamily}`;
+      ctx.fillText(fmtMoney(fin.totalAmount), W - PAD - 18, y + 30);
+
+      const paidLbl = hasAdvances
+        ? (bn ? `মোট পরিশোধ (পেমেন্ট ${fmtMoney(fin.directPaid)} + অগ্রিম ${fmtMoney(fin.advancePaid)})` : `Total Paid (Pay ${fmtMoney(fin.directPaid)} + Adv ${fmtMoney(fin.advancePaid)})`)
+        : (bn ? 'মোট পরিশোধ' : 'Total Paid');
+      ctx.textAlign = 'left'; ctx.fillStyle = '#047857'; ctx.font = `700 12.5px ${fontFamily}`;
+      ctx.fillText(paidLbl, PAD + 18, y + 56);
+      ctx.textAlign = 'right'; ctx.font = `800 13.5px ${fontFamily}`;
+      ctx.fillText(`− ${fmtMoney(totalPaidAll)}`, W - PAD - 18, y + 56);
+
+      ctx.fillStyle = fin.due > 0 ? '#ffe4e6' : '#d1fae5'; roundRect(ctx, PAD + 14, y + 74, CONTENT_W - 28, 44, 10); ctx.fill();
       ctx.strokeStyle = fin.due > 0 ? '#fda4af' : '#6ee7b7'; ctx.stroke();
       ctx.textAlign = 'left'; ctx.fillStyle = fin.due > 0 ? '#be123c' : '#047857'; ctx.font = `800 14px ${fontFamily}`;
-      ctx.fillText(bn ? 'বর্তমানে ড্রাইভার আর পাবে' : 'Current Balance Payable', PAD + 26, y + 118);
-      ctx.textAlign = 'right'; ctx.font = `800 18px ${fontFamily}`; ctx.fillText(fmtMoney(fin.due), W - PAD - 26, y + 119);
+      ctx.fillText(bn ? 'বর্তমানে বাকি (Due)' : 'Balance Due', PAD + 26, y + 101);
+      ctx.textAlign = 'right'; ctx.font = `800 19px ${fontFamily}`;
+      ctx.fillText(fmtMoney(fin.due), W - PAD - 26, y + 102);
       return canvas;
     }
 
@@ -8642,6 +8830,9 @@
     }
 
     window.onNativeGoogleAuthSuccess = async function(accessToken, email) {
+      _googleSignInInFlight = false;
+      _silentLogoutInProgress = false;
+      if (_silentLogoutTimer) { clearTimeout(_silentLogoutTimer); _silentLogoutTimer = null; }
       const bn = state.lang === 'bn';
       if (!accessToken) {
         driveLastAuthError = bn ? 'Google অ্যাক্সেস টোকেন পাওয়া যায়নি!' : 'Google did not return an access token!';
@@ -8692,6 +8883,7 @@
     };
 
     window.onNativeGoogleAuthError = function(msg) {
+      _googleSignInInFlight = false;
       const bn = state.lang === 'bn';
       const detail = String(msg || '').trim();
       driveLastAuthError = detail || (bn ? 'Google সাইন-ইন বাতিল বা ব্যর্থ হয়েছে!' : 'Google Sign-In cancelled or failed!');
@@ -8753,13 +8945,19 @@
     };
 
     window.onNativeGoogleSignOut = function() {
+      // Ignore stale sign-out callback if the user already started a new sign-in!
+      if (_googleSignInInFlight) return;
       driveAccessToken = '';
       driveUserEmail = '';
       driveBackupFolderId = '';
       driveBackupFileId = '';
       resolveSilentRefreshWaiters(false);
       try { localStorage.removeItem(DRIVE_META_KEY); } catch {}
-      if (_silentLogoutInProgress) return;
+      if (_silentLogoutInProgress) {
+        if (_silentLogoutTimer) { clearTimeout(_silentLogoutTimer); _silentLogoutTimer = null; }
+        _silentLogoutInProgress = false;
+        return;
+      }
       showToast(state.lang === 'bn' ? 'Google ডিসকানেক্ট হয়েছে।' : 'Google disconnected.');
       refreshDriveRelatedModals();
     };
@@ -9638,8 +9836,10 @@
         if (tf !== 'all' && item.type !== tf) return false;
         if (!q) return true;
         const meta = getDeletedTypeMeta(item.type);
-        const hay = `${item.name || ''} ${displayText(item.name || '')} ${item.parentCustomerName || ''} ${displayText(item.parentCustomerName || '')} ${item.date || ''} ${item.type || ''} ${meta.label} ${meta.keywords} ${item.amount || ''}`.toLowerCase();
-        return hay.includes(q);
+        return matchesSmartSearch({
+          texts: [item.name || '', item.parentCustomerName || '', item.type || '', meta.label || '', ...(String(meta.keywords || '').split(/\s+/))],
+          numbers: [item.amount || '', item.date || '']
+        }, q);
       });
     }
 
@@ -10850,13 +11050,15 @@
     }
 
     function togglePracticeModeCheckbox(checked) {
-      isPracticeMode = Boolean(checked);
-      syncPracticeModeBanner();
       const bn = state.lang === 'bn';
-      if (isPracticeMode) {
+      if (checked) {
+        enterPracticeModeClean();
         _returnHomeOnLocalSaveCancel = false;
-        showToast(bn ? '🧪 Practice Mode চালু! কোনো ডাটা সেভ হবে না।' : '🧪 Practice Mode ON — Data will NOT be saved.');
+        showToast(bn ? '🧪 Practice Mode চালু! নতুন খালি পেজ — কোনো ডাটা সেভ হবে না।' : '🧪 Practice Mode ON — Clean sandbox, nothing saved.');
         navBack();
+      } else {
+        if (isPracticeMode) restoreRealStateFromPractice();
+        else { isPracticeMode = false; syncPracticeModeBanner(); }
       }
     }
 
@@ -13060,13 +13262,27 @@
           setTimeout(() => trySilentDriveRefresh('online'), 800);
         }
       });
+      window.addEventListener('pageshow', () => {
+        const welcome = document.getElementById('welcome-screen');
+        if (welcome && !welcome.classList.contains('hidden')) {
+          _silentLogoutInProgress = false;
+          initWelcomeScreen();
+        }
+      });
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && driveUserEmail && isNativeAndroidAuthAvailable()) {
-          let meta = {};
-          try { meta = JSON.parse(localStorage.getItem(DRIVE_META_KEY) || '{}'); } catch {}
-          const exp = Number(meta.expiresAt || 0);
-          if (!driveAccessToken || (exp > 0 && exp - Date.now() < 5 * 60 * 1000)) {
-            trySilentDriveRefresh('resume');
+        if (document.visibilityState === 'visible') {
+          const welcome = document.getElementById('welcome-screen');
+          if (welcome && !welcome.classList.contains('hidden')) {
+            _silentLogoutInProgress = false;
+            initWelcomeScreen();
+          }
+          if (driveUserEmail && isNativeAndroidAuthAvailable()) {
+            let meta = {};
+            try { meta = JSON.parse(localStorage.getItem(DRIVE_META_KEY) || '{}'); } catch {}
+            const exp = Number(meta.expiresAt || 0);
+            if (!driveAccessToken || (exp > 0 && exp - Date.now() < 5 * 60 * 1000)) {
+              trySilentDriveRefresh('resume');
+            }
           }
         }
       });
@@ -13075,6 +13291,7 @@
           window.Capacitor.Plugins.App.addListener('backButton', function (data) {
             if (!document.getElementById('welcome-login-overlay')?.classList.contains('hidden')) {
               closeWelcomeLoginFormModal();
+              initWelcomeScreen();
               return;
             }
             if (!document.getElementById('forgot-pin-overlay')?.classList.contains('hidden')) {
@@ -13091,7 +13308,8 @@
             }
             const welcome = document.getElementById('welcome-screen');
             if (welcome && !welcome.classList.contains('hidden')) {
-              try { window.Capacitor.Plugins.App.exitApp(); } catch {}
+              _silentLogoutInProgress = false;
+              try { window.Capacitor.Plugins.App.minimizeApp?.(); } catch {}
               return;
             }
             if (activeBodyView !== 'ledger' || activeTab !== 'all') {
