@@ -609,9 +609,10 @@
     <div id="forgot-pin-card" class="w-full max-w-sm rounded-2xl bg-white shadow-2xl border-2 border-emerald-200 overflow-hidden"></div>
   </div>
 
-  <!-- Welcome First-Time / Post-Logout Sign In Form Popup -->
-  <div id="welcome-login-overlay" class="hidden fixed inset-0 z-[130] bg-slate-900/70 flex items-center justify-center p-4 overflow-y-auto no-print">
-    <div id="welcome-login-card" class="w-full max-w-sm rounded-2xl bg-white shadow-2xl border-2 border-emerald-300 overflow-hidden"></div>
+  <!-- Welcome First-Time / Post-Logout Sign In Full-Screen Page -->
+  <div id="welcome-login-overlay" class="hidden fixed inset-0 z-[130] bg-gradient-to-b from-emerald-50 via-white to-sky-50 overflow-y-auto overscroll-contain no-print"
+    style="padding-top: max(12px, var(--safe-top, env(safe-area-inset-top, 0px))); padding-bottom: max(28px, calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + var(--ime-bottom, 0px) + 28px));">
+    <div id="welcome-login-card" class="w-full max-w-md mx-auto px-4 py-3 flex flex-col"></div>
   </div>
 
   <!-- স্টিকি 3D হেডার (শুধু ৩টি বাটন: Save, বাং, Settings) -->
@@ -729,7 +730,7 @@
   <!-- টোস্ট নোটিফিকেশন -->
   <div id="agro-float-tooltip" class="no-print" aria-hidden="true"></div>
   <div id="sr-float-photo-win" class="hidden no-print" aria-label="Scanned photo preview"></div>
-  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] hidden bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl no-print"></div>
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[200] hidden bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl no-print max-w-[92vw] text-center"></div>
 
   <script>
     /* ================= কনস্ট্যান্ট ও মূল স্টেট ================= */
@@ -1019,11 +1020,24 @@
           : '🧪 Practice Mode — Data is NOT saved (clears on close)';
       }
     }
+    function guardPracticeModeBlocked(labelBn = '', labelEn = '') {
+      if (!isPracticeMode) return false;
+      const bn = state.lang === 'bn';
+      showToast(bn
+        ? `🔒 Practice Mode চালু! ${labelBn || 'Gmail, ফোল্ডার বা ব্যাকআপ'} লক করা আছে।`
+        : `🔒 Practice Mode ON! ${labelEn || 'Gmail, folder & backup'} are locked.`);
+      return true;
+    }
     function exitPracticeModeToSetup() {
       if (isPracticeMode) restoreRealStateFromPractice();
       else {
         isPracticeMode = false;
         syncPracticeModeBanner();
+      }
+      if (!isUserSignedIn()) {
+        logoutToWelcomeScreen();
+        setTimeout(() => openWelcomeLoginFormModal(), 160);
+        return;
       }
       openLocalFolderSaveAsPrompt(false, true);
     }
@@ -1881,64 +1895,114 @@
       try { localStorage.removeItem(LOGIN_PROFILE_KEY); } catch {}
     }
 
+    let _welcomeViewportBound = false;
+    function ensureWelcomeViewportListener() {
+      if (_welcomeViewportBound || !window.visualViewport) return;
+      _welcomeViewportBound = true;
+      window.visualViewport.addEventListener('resize', () => {
+        const overlay = document.getElementById('welcome-login-overlay');
+        if (!overlay || overlay.classList.contains('hidden')) return;
+        const vv = window.visualViewport;
+        const kbHeight = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+        overlay.style.paddingBottom = `max(${kbHeight + 28}px, calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + var(--ime-bottom, 0px) + 28px))`;
+        const active = document.activeElement;
+        if (active && overlay.contains(active) && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+          scrollWelcomeFieldForKeyboard(active);
+        }
+      });
+    }
+
+    function scrollWelcomeFieldForKeyboard(el) {
+      const overlay = document.getElementById('welcome-login-overlay');
+      if (!overlay || !el) return;
+      setTimeout(() => {
+        try {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch {
+          try { overlay.scrollTop = Math.max(0, el.offsetTop - 90); } catch {}
+        }
+      }, 180);
+    }
+
     function openWelcomeLoginFormModal() {
       const overlay = document.getElementById('welcome-login-overlay');
       const card = document.getElementById('welcome-login-card');
       if (!overlay || !card) return;
+      ensureWelcomeViewportListener();
       const bn = state.lang === 'bn';
+      const logoRuntimeUrl = getAssetObjectUrl(AGROTRAC_LOGO_URL);
       card.innerHTML = `
-        <div class="px-4 py-3 bg-gradient-to-r from-emerald-700 to-emerald-600 text-white flex items-center justify-between gap-2">
-          <div>
-            <h3 class="text-base font-extrabold leading-tight">🔐 ${bn ? 'সাইন ইন ফর্ম' : 'Sign In'}</h3>
-            <div class="text-[10px] font-semibold text-emerald-100">${bn ? 'শুরু করতে তথ্য দিন অথবা প্র্যাকটিস মোড বেছে নিন' : 'Fill details to sign in or tick practice mode'}</div>
+        <div class="flex items-center justify-between gap-2 pb-3 mb-2 border-b border-emerald-200/80">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="${logoRuntimeUrl}" alt="AgroTrac" class="w-10 h-10 rounded-full object-cover border-2 border-emerald-500 bg-white shadow-sm shrink-0" />
+            <div class="min-w-0">
+              <h3 class="text-lg font-extrabold text-emerald-950 leading-tight truncate">🔐 ${bn ? 'সাইন ইন' : 'Sign In'}</h3>
+              <div class="text-[11px] font-semibold text-slate-600 truncate">${bn ? 'তথ্য দিয়ে শুরু করুন বা প্র্যাকটিস মোড নিন' : 'Enter details or choose practice mode'}</div>
+            </div>
           </div>
-          <button type="button" onclick="closeWelcomeLoginFormModal()" aria-label="Close" class="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-white/80 hover:text-white font-bold text-lg bg-transparent border-0">✕</button>
+          <button type="button" onclick="closeWelcomeLoginFormModal()" aria-label="Close" class="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-emerald-100/70 font-bold text-xl bg-transparent border-0 shrink-0">✕</button>
         </div>
-        <div class="p-4 space-y-2.5 text-xs">
-          <div id="wl-fields-wrap" class="space-y-2.5 transition-opacity">
+
+        <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm p-4 space-y-3 text-xs">
+          <div id="wl-fields-wrap" class="space-y-3 transition-opacity">
             <div>
-              <label class="font-bold text-slate-700">${bn ? 'নাম' : 'Name'} <span class="text-rose-600">*</span></label>
+              <label for="wl-name" class="font-bold text-slate-700">${bn ? 'নাম' : 'Name'} <span class="text-rose-600">*</span></label>
               <input id="wl-name" type="text" autocomplete="off" placeholder="${bn ? 'আপনার নাম লিখুন' : 'Enter your name'}"
-                class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                onfocus="scrollWelcomeFieldForKeyboard(this)"
+                class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50/40 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white min-h-[46px]" />
             </div>
             <div>
-              <label class="font-bold text-slate-700">${bn ? 'কোম্পানির নাম' : 'Company Name'} <span class="text-rose-600">*</span></label>
+              <label for="wl-company" class="font-bold text-slate-700">${bn ? 'কোম্পানির নাম' : 'Company Name'} <span class="text-rose-600">*</span></label>
               <input id="wl-company" type="text" autocomplete="off" placeholder="${bn ? 'কোম্পানির নাম লিখুন' : 'Enter company name'}"
-                class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                onfocus="scrollWelcomeFieldForKeyboard(this)"
+                class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50/40 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white min-h-[46px]" />
             </div>
             <div>
-              <label class="font-bold text-slate-700">${bn ? 'মোবাইল নম্বর' : 'Mobile No'} <span class="text-rose-600">*</span></label>
+              <label for="wl-phone" class="font-bold text-slate-700">${bn ? 'মোবাইল নম্বর' : 'Mobile No'} <span class="text-rose-600">*</span></label>
               <input id="wl-phone" type="tel" maxlength="10" inputmode="numeric" placeholder="${bn ? '১০ সংখ্যার মোবাইল নম্বর' : '10 digit mobile number'}"
-                class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                onfocus="scrollWelcomeFieldForKeyboard(this)"
+                class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50/40 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white min-h-[46px]" />
             </div>
             <div>
-              <label class="font-bold text-slate-700">Gmail <span class="text-rose-600">*</span></label>
+              <label for="wl-email" class="font-bold text-slate-700">Gmail <span class="text-rose-600">*</span></label>
               <input id="wl-email" type="email" autocomplete="email" inputmode="email" placeholder="example@gmail.com"
+                onfocus="scrollWelcomeFieldForKeyboard(this)"
                 onkeydown="if(event.key==='Enter') submitWelcomeLoginForm()"
-                class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50/40 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white min-h-[46px]" />
             </div>
           </div>
-          <div id="wl-err" class="hidden text-[11px] font-extrabold text-rose-600 text-center bg-rose-50 border border-rose-200 rounded-xl py-1.5 px-2"></div>
+
+          <div id="wl-err" class="hidden text-[11px] font-extrabold text-rose-600 text-center bg-rose-50 border border-rose-200 rounded-xl py-2 px-2.5"></div>
+
           <button id="btn-wl-signin" type="button" onclick="submitWelcomeLoginForm()"
-            class="w-full py-3 rounded-xl btn-3d btn-green text-white font-extrabold text-sm min-h-[48px]">
+            class="w-full py-3.5 rounded-xl btn-3d btn-green text-white font-extrabold text-sm min-h-[50px]">
             ${bn ? 'সাইন ইন (Sign In)' : 'Sign In'}
           </button>
+
           <div class="pt-2 border-t border-slate-200 flex items-center justify-center">
-            <label class="inline-flex items-center gap-2 cursor-pointer select-none px-2 py-1.5 rounded-xl hover:bg-amber-50 min-h-[44px]">
-              <input id="wl-practice-chk" type="checkbox" onchange="onWelcomePracticeToggle(this.checked)" class="w-4 h-4 accent-amber-500 rounded" />
-              <span class="text-xs font-bold text-slate-700">${bn ? 'প্র্যাকটিসের জন্য টিক দিন (ডাটা কোথাও সেভ হবে না)' : 'Tick for practice, data not save'}</span>
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none px-3 py-2 rounded-xl hover:bg-amber-50 border border-transparent hover:border-amber-200 min-h-[48px]">
+              <input id="wl-practice-chk" type="checkbox" onchange="onWelcomePracticeToggle(this.checked)" class="w-5 h-5 accent-amber-500 rounded shrink-0" />
+              <span class="text-xs font-bold text-slate-700 leading-snug">${bn ? 'প্র্যাকটিসের জন্য টিক দিন (ডাটা ও ব্যাকআপ বন্ধ থাকবে)' : 'Tick for practice (data & backup disabled)'}</span>
             </label>
           </div>
         </div>
       `;
+      overlay.style.paddingBottom = 'max(28px, calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + var(--ime-bottom, 0px) + 28px))';
       overlay.classList.remove('hidden');
-      setTimeout(() => {
-        try { document.getElementById('wl-name')?.focus(); } catch {}
-      }, 60);
+      overlay.scrollTop = 0;
     }
 
     function closeWelcomeLoginFormModal() {
-      document.getElementById('welcome-login-overlay')?.classList.add('hidden');
+      try {
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur();
+        }
+      } catch {}
+      const overlay = document.getElementById('welcome-login-overlay');
+      if (overlay) {
+        overlay.classList.add('hidden');
+        overlay.style.paddingBottom = 'max(28px, calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + var(--ime-bottom, 0px) + 28px))';
+      }
     }
 
     function onWelcomePracticeToggle(checked) {
@@ -1969,12 +2033,13 @@
 
       const name = String(document.getElementById('wl-name')?.value || '').trim();
       const company = String(document.getElementById('wl-company')?.value || '').trim();
-      const phone = normalizePhone(document.getElementById('wl-phone')?.value || '');
+      const phoneRes = validateMobileOptional(document.getElementById('wl-phone')?.value || '');
+      const phone = phoneRes.value;
       const email = String(document.getElementById('wl-email')?.value || '').trim();
 
       if (!name) { showErr(bn ? 'অনুগ্রহ করে নাম লিখুন।' : 'Please enter your name.'); return; }
       if (!company) { showErr(bn ? 'অনুগ্রহ করে কোম্পানির নাম লিখুন।' : 'Please enter company name.'); return; }
-      if (!/^\d{10}$/.test(phone)) { showErr(bn ? 'সঠিক ১০ সংখ্যার মোবাইল নম্বর দিন।' : 'Enter a valid 10-digit mobile number.'); return; }
+      if (!phoneRes.ok || !/^\d{10}$/.test(phone)) { showErr(bn ? 'সঠিক ১০ সংখ্যার মোবাইল নম্বর দিন।' : 'Enter a valid 10-digit mobile number.'); return; }
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showErr(bn ? 'সঠিক Gmail ঠিকানা লিখুন।' : 'Enter a valid Gmail address.'); return; }
 
       if (errEl) errEl.classList.add('hidden');
@@ -2006,12 +2071,11 @@
       document.getElementById('welcome-pin-err')?.classList.add('hidden');
       document.getElementById('welcome-screen')?.classList.add('hidden');
 
-      const forceSwitchAccount = Boolean(_forceFreshGoogleSignIn);
       _forceFreshGoogleSignIn = false;
       _googleSignInInFlight = true;
       _postSignInRequireLocalFolder = true;
-      showToast(bn ? '☁️ এখন Gmail দিয়ে Google Drive কানেক্ট করুন...' : '☁️ Now connect Google Drive with your Gmail...');
-      setTimeout(() => connectGoogleDrive(forceSwitchAccount), 220);
+      showToast(bn ? '☁️ এখন Gmail বেছে নিয়ে Continue চাপুন...' : '☁️ Choose your Gmail and tap Continue...');
+      setTimeout(() => connectGoogleDrive(true), 220);
     }
 
     function confirmFullLogoutToWelcome() {
@@ -2130,8 +2194,37 @@
         logoutToWelcomeScreen();
       }
     };
-    function attemptWelcomeLogin() {
+    window.onAndroidAppResumed = function() {
+      if (_silentLogoutTimer) { clearTimeout(_silentLogoutTimer); _silentLogoutTimer = null; }
       _silentLogoutInProgress = false;
+      const wlOverlay = document.getElementById('welcome-login-overlay');
+      const wlCard = document.getElementById('welcome-login-card');
+      if (wlOverlay && !wlOverlay.classList.contains('hidden')) {
+        if (!wlCard || !wlCard.innerHTML.trim()) {
+          openWelcomeLoginFormModal();
+        }
+      }
+      const welcome = document.getElementById('welcome-screen');
+      if (welcome && !welcome.classList.contains('hidden')) {
+        initWelcomeScreen();
+      }
+      if (!isPracticeMode && driveUserEmail && isNativeAndroidAuthAvailable()) {
+        let meta = {};
+        try { meta = JSON.parse(localStorage.getItem(DRIVE_META_KEY) || '{}'); } catch {}
+        const exp = Number(meta.expiresAt || 0);
+        if (!driveAccessToken || (exp > 0 && exp - Date.now() < 5 * 60 * 1000)) {
+          trySilentDriveRefresh('resume');
+        }
+      }
+    };
+    function attemptWelcomeLogin() {
+      if (_silentLogoutTimer) { clearTimeout(_silentLogoutTimer); _silentLogoutTimer = null; }
+      _silentLogoutInProgress = false;
+      const openBtnEl = document.getElementById('welcome-open-btn');
+      if (openBtnEl) {
+        openBtnEl.disabled = false;
+        openBtnEl.style.pointerEvents = 'auto';
+      }
       if (!isUserSignedIn() && !isPracticeMode) {
         openWelcomeLoginFormModal();
         return;
@@ -7839,12 +7932,14 @@
               <span>🎨 ${bn ? 'থিম ও ব্যাকগ্রাউন্ড' : 'Theme / BG'}</span>
               <span class="text-slate-400">›</span>
             </button>
-            <button onclick="openDriveModal()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-slate-50 text-left gap-2">
+            <button onclick="openDriveModal()" class="w-full px-4 py-3.5 flex items-center justify-between ${isPracticeMode ? 'bg-slate-50 opacity-65' : 'hover:bg-slate-50'} text-left gap-2">
               <div class="min-w-0">
                 <div>☁️ ${bn ? 'Google Drive Backup' : 'Google Drive Backup'}</div>
-                ${(() => { let em = driveUserEmail; if (!em) { try { em = (JSON.parse(localStorage.getItem(DRIVE_META_KEY) || '{}')).email || ''; } catch {} } return em ? `<div class="text-[10px] font-bold text-emerald-700 truncate mt-0.5">✅ ${escapeHtml(em)}</div>` : ''; })()}
+                ${isPracticeMode
+                  ? `<div class="text-[10px] font-bold text-amber-700 truncate mt-0.5">🔒 ${bn ? 'Practice Mode-এ বন্ধ' : 'Locked in Practice Mode'}</div>`
+                  : (() => { let em = driveUserEmail; if (!em) { try { em = (JSON.parse(localStorage.getItem(DRIVE_META_KEY) || '{}')).email || ''; } catch {} } return em ? `<div class="text-[10px] font-bold text-emerald-700 truncate mt-0.5">✅ ${escapeHtml(em)}</div>` : ''; })()}
               </div>
-              <span class="text-slate-400 shrink-0">›</span>
+              <span class="text-slate-400 shrink-0">${isPracticeMode ? '🔒' : '›'}</span>
             </button>
             <button onclick="openPasswordModal()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-slate-50 text-left">
               <span>🔐 ${bn ? 'পাসওয়ার্ড ও ফিঙ্গারপ্রিন্ট' : 'Password'}</span>
@@ -7861,19 +7956,21 @@
               <span>📅 ${bn ? 'Year End' : 'Year End'}</span>
               <span class="text-slate-400">›</span>
             </button>
-            <button onclick="openJsonBackupModal()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-slate-50 text-left gap-2">
+            <button onclick="openJsonBackupModal()" class="w-full px-4 py-3.5 flex items-center justify-between ${isPracticeMode ? 'bg-slate-50 opacity-65' : 'hover:bg-slate-50'} text-left gap-2">
               <div class="min-w-0">
                 <div>📂 ${bn ? 'Select / Create Backup Folder' : 'Select / Create Backup Folder'}</div>
-                ${(() => { const fl = getLocalFolderLabel(); return fl ? `<div class="text-[10px] font-bold text-emerald-700 truncate mt-0.5">✅ ${escapeHtml(fl)} • ${DRIVE_JSON_NAME}</div>` : `<div class="text-[10px] font-bold text-rose-600 truncate mt-0.5">${bn ? 'এখনো ফোল্ডার সিলেক্ট করা হয়নি' : 'No folder selected yet'}</div>`; })()}
+                ${isPracticeMode
+                  ? `<div class="text-[10px] font-bold text-amber-700 truncate mt-0.5">🔒 ${bn ? 'Practice Mode-এ বন্ধ' : 'Locked in Practice Mode'}</div>`
+                  : (() => { const fl = getLocalFolderLabel(); return fl ? `<div class="text-[10px] font-bold text-emerald-700 truncate mt-0.5">✅ ${escapeHtml(fl)}</div>` : `<div class="text-[10px] font-bold text-rose-600 truncate mt-0.5">${bn ? 'এখনো ফোল্ডার সিলেক্ট করা হয়নি' : 'No folder selected yet'}</div>`; })()}
               </div>
-              <span class="text-slate-400 shrink-0">›</span>
+              <span class="text-slate-400 shrink-0">${isPracticeMode ? '🔒' : '›'}</span>
             </button>
-            <button onclick="openUnifiedRestoreModal()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-amber-50 text-left text-amber-800 gap-2">
+            <button onclick="openUnifiedRestoreModal()" class="w-full px-4 py-3.5 flex items-center justify-between ${isPracticeMode ? 'bg-slate-50 opacity-65 text-slate-600' : 'hover:bg-amber-50 text-amber-800'} text-left gap-2">
               <div class="min-w-0">
                 <div>♻️ ${bn ? 'Restore' : 'Restore'}</div>
-                <div class="text-[10px] font-bold text-amber-700 truncate mt-0.5">${bn ? `Drive ও Local ব্যাকআপ • Bin-এ ${toBnNum(String((state.deletedItems || []).length))}টি` : `Drive & Local • ${(state.deletedItems || []).length} in Bin`}</div>
+                <div class="text-[10px] font-bold ${isPracticeMode ? 'text-amber-700' : 'text-amber-700'} truncate mt-0.5">${isPracticeMode ? (bn ? '🔒 Practice Mode-এ বন্ধ' : '🔒 Locked in Practice Mode') : (bn ? `Drive ও Local ব্যাকআপ • Bin-এ ${toBnNum(String((state.deletedItems || []).length))}টি` : `Drive & Local • ${(state.deletedItems || []).length} in Bin`)}</div>
               </div>
-              <span class="text-amber-500 shrink-0">›</span>
+              <span class="${isPracticeMode ? 'text-slate-400' : 'text-amber-500'} shrink-0">${isPracticeMode ? '🔒' : '›'}</span>
             </button>
             <button onclick="openAppUpdateSettingsModal()" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-sky-50 text-left gap-2">
               <div class="min-w-0">
@@ -8699,6 +8796,7 @@
     }
 
     function openJsonBackupModal() {
+      if (guardPracticeModeBlocked('ফোল্ডার সিলেক্ট বা ব্যাকআপ', 'Folder selection & backup')) return;
       navPush('json_backup', () => openJsonBackupModal());
       const bn = state.lang === 'bn';
       const folderLabel = getLocalFolderLabel();
@@ -8780,6 +8878,7 @@
     }
 
     function openDriveModal() {
+      if (guardPracticeModeBlocked('Gmail / Google Drive', 'Gmail / Google Drive')) return;
       navPush('drive', () => openDriveModal());
       const bn = state.lang === 'bn';
       let meta = {};
@@ -8787,36 +8886,46 @@
       const email = driveUserEmail || meta.email || '';
       const lastBackup = getLastBackupLabel();
       const isConnected = Boolean(driveAccessToken || email);
-      const nativeMode = isNativeAndroidAuthAvailable();
-      const sig = nativeMode ? getNativeAppSignatureInfo() : null;
+      const sig = driveLastAuthError && isNativeAndroidAuthAvailable() ? getNativeAppSignatureInfo() : null;
       openModal(`
-        <div class="flex items-center justify-between pb-2 mb-4 border-b">
-          <h3 class="text-base font-extrabold text-slate-800">☁️ ${bn ? 'Google Drive অটো ব্যাকআপ' : 'Google Drive Backup'}</h3>
-          <button onclick="navBack()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-1">✕</button>
+        <div class="flex items-center justify-between pb-2.5 mb-4 border-b border-slate-200">
+          <h3 class="text-base font-extrabold text-slate-900">☁️ ${bn ? 'Google Drive ব্যাকআপ' : 'Google Drive Backup'}</h3>
+          <button onclick="navBack()" aria-label="Close" class="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 font-bold text-lg">✕</button>
         </div>
-        <div class="max-w-md w-full mx-auto space-y-3 text-xs">
-          <div class="p-3 rounded-xl ${isConnected ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-slate-50 border-slate-200 text-slate-700'} border font-bold space-y-1">
-            <div>${email ? `✅ Connected: ${escapeHtml(email)}` : (driveAccessToken ? (bn ? '✅ Google Drive কানেক্ট আছে' : '✅ Google Drive connected') : (bn ? 'কোনো Google অ্যাকাউন্ট কানেক্ট নেই' : 'Not connected to Google Drive'))}</div>
-            ${lastBackup ? `<div class="text-[11px] font-semibold text-slate-600">${bn ? 'শেষ ব্যাকআপ:' : 'Last backup:'} ${escapeHtml(lastBackup)}</div>` : ''}
-            <div class="text-[10px] font-semibold text-slate-600">📁 ${DRIVE_FOLDER_NAME} &nbsp;•&nbsp; 📄 ${DRIVE_JSON_NAME} &nbsp;•&nbsp; ${nativeMode ? '📱 Native Google Auth' : '🌐 Web OAuth'}</div>
+        <div class="max-w-md w-full mx-auto space-y-4 text-xs pt-1">
+          <div class="p-4 rounded-2xl border-2 text-center space-y-2 ${isConnected ? 'bg-gradient-to-b from-emerald-50 to-white border-emerald-200' : 'bg-gradient-to-b from-sky-50 to-white border-sky-200'}">
+            <div class="mx-auto w-14 h-14 rounded-2xl flex items-center justify-center text-3xl shadow-sm ${isConnected ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-sky-700'}">
+              ${isConnected ? '✅' : '☁️'}
+            </div>
+            <div class="text-sm font-extrabold ${isConnected ? 'text-emerald-900' : 'text-slate-800'}">
+              ${isConnected
+                ? (bn ? 'Google Drive কানেক্ট আছে' : 'Google Drive Connected')
+                : (bn ? 'Google Drive কানেক্ট নেই' : 'Not Connected to Drive')}
+            </div>
+            ${email ? `<div class="inline-block px-3 py-1 rounded-full bg-white border border-emerald-200 text-xs font-extrabold text-emerald-800 break-all">${escapeHtml(email)}</div>` : `<div class="text-[11px] font-semibold text-slate-500">${bn ? 'আপনার সব হিসাব নিরাপদ রাখতে Gmail দিয়ে যুক্ত করুন।' : 'Connect your Gmail to keep your ledger backed up safely.'}</div>`}
+            ${lastBackup ? `<div class="text-[11px] font-semibold text-slate-600 pt-0.5">🕒 ${bn ? 'শেষ ব্যাকআপ:' : 'Last backup:'} <span class="font-bold text-slate-800">${escapeHtml(lastBackup)}</span></div>` : ''}
           </div>
 
           ${driveLastAuthError ? `
           <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 space-y-1.5">
-            <div class="font-extrabold">⚠️ ${bn ? 'Google সাইন-ইন এরর:' : 'Google Sign-In Error:'}</div>
+            <div class="font-extrabold">⚠️ ${bn ? 'সাইন-ইন সমস্যা:' : 'Sign-In Issue:'}</div>
             <div class="font-mono text-[10px] break-all select-all">${escapeHtml(driveLastAuthError)}</div>
             ${sig ? `<div class="font-mono text-[10px] text-rose-800 break-all pt-1 border-t border-rose-200">Pkg: ${escapeHtml(sig.packageName || '')}<br/>SHA-1: ${escapeHtml(sig.sha1 || '')}</div>` : ''}
-            <button type="button" onclick="copyDriveDiagnosticInfo()" class="mt-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[10px]">📋 ${bn ? 'এরর ও SHA-1 কপি করুন' : 'Copy Error & SHA-1'}</button>
-          </div>` : (sig ? `
-          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 font-mono text-[10px] break-all flex items-center justify-between gap-2">
-            <div>Pkg: ${escapeHtml(sig.packageName || '')}<br/>SHA-1: ${escapeHtml(sig.sha1 || '')}</div>
-            <button type="button" onclick="copyDriveDiagnosticInfo()" class="shrink-0 px-2 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-sans font-bold text-[10px]">📋</button>
-          </div>` : '')}
+            <button type="button" onclick="copyDriveDiagnosticInfo()" class="mt-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[10px] min-h-[36px]">📋 ${bn ? 'এরর কপি করুন' : 'Copy Error Details'}</button>
+          </div>` : ''}
 
-          <div class="space-y-2 pt-1">
-            <button onclick="connectGoogleDrive(${isConnected ? 'true' : 'false'})" class="w-full py-3 rounded-xl btn-3d btn-blue text-white font-extrabold text-sm">🔗 ${isConnected ? (bn ? 'Gmail পরিবর্তন করুন (Switch Gmail)' : 'Switch Gmail') : (bn ? 'Google Drive কানেক্ট করুন (Connect)' : 'Connect Google Drive')}</button>
-            <button onclick="syncToGoogleDriveNow(false)" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm">☁️ ${bn ? 'এখনই ব্যাকআপ করুন (Snapshot)' : 'Backup Now (Snapshot)'}</button>
-            <button onclick="restoreFromGoogleDrive()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm">⬇️ ${bn ? 'Drive থেকে সম্পূর্ণ Restore (Backup + Recycle Bin)' : 'Restore from Drive (Full Backup + Recycle Bin)'}</button>
+          <div class="space-y-2.5 pt-1">
+            <button onclick="connectGoogleDrive(${isConnected ? 'true' : 'false'})" class="w-full py-3.5 px-4 rounded-2xl btn-3d btn-blue text-white font-extrabold text-sm min-h-[52px]">
+              ${isConnected ? (bn ? '🔄 Gmail পরিবর্তন করুন' : '🔄 Switch Gmail') : (bn ? '🔗 Gmail দিয়ে কানেক্ট করুন' : '🔗 Connect with Gmail')}
+            </button>
+            ${isConnected ? `
+              <button onclick="syncToGoogleDriveNow(false)" class="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm min-h-[50px]">
+                ☁️ ${bn ? 'এখনই ব্যাকআপ নিন' : 'Backup Now'}
+              </button>
+              <button onclick="restoreFromGoogleDrive()" class="w-full py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm min-h-[50px]">
+                ⬇️ ${bn ? 'Drive থেকে Restore করুন' : 'Restore from Drive'}
+              </button>
+            ` : ''}
           </div>
         </div>
       `, 'max-w-full', true);
@@ -8833,6 +8942,7 @@
       _googleSignInInFlight = false;
       _silentLogoutInProgress = false;
       if (_silentLogoutTimer) { clearTimeout(_silentLogoutTimer); _silentLogoutTimer = null; }
+      if (isPracticeMode) return;
       const bn = state.lang === 'bn';
       if (!accessToken) {
         driveLastAuthError = bn ? 'Google অ্যাক্সেস টোকেন পাওয়া যায়নি!' : 'Google did not return an access token!';
@@ -8841,12 +8951,22 @@
         return;
       }
       driveLastAuthError = '';
+      const prevEmail = String(driveUserEmail || '').trim().toLowerCase();
       driveAccessToken = String(accessToken);
       const expiresAt = Date.now() + 55 * 60 * 1000;
-      if (email) driveUserEmail = String(email).trim();
+      const nextEmail = String(email || '').trim();
+      if (nextEmail) {
+        if (prevEmail && prevEmail !== nextEmail.toLowerCase()) {
+          driveBackupFolderId = '';
+          driveBackupFileId = '';
+        }
+        driveUserEmail = nextEmail;
+      }
       persistDriveMeta({
         accessToken: driveAccessToken,
         email: driveUserEmail,
+        folderId: driveBackupFolderId,
+        jsonFileId: driveBackupFileId,
         expiresAt,
         savedAt: new Date().toISOString()
       });
@@ -8856,8 +8976,13 @@
             headers: { Authorization: 'Bearer ' + driveAccessToken }
           }).then(r => r.json());
           if (u && u.email) {
-            driveUserEmail = String(u.email).trim();
-            persistDriveMeta({ email: driveUserEmail });
+            const fetched = String(u.email).trim();
+            if (prevEmail && prevEmail !== fetched.toLowerCase()) {
+              driveBackupFolderId = '';
+              driveBackupFileId = '';
+            }
+            driveUserEmail = fetched;
+            persistDriveMeta({ email: driveUserEmail, folderId: driveBackupFolderId, jsonFileId: driveBackupFileId });
           }
         } catch {}
       }
@@ -8921,6 +9046,10 @@
     }
 
     window.onNativeGoogleAuthSilentRefresh = function(accessToken, email) {
+      if (isPracticeMode) {
+        resolveSilentRefreshWaiters(false);
+        return;
+      }
       if (!accessToken) {
         resolveSilentRefreshWaiters(false);
         return;
@@ -8963,6 +9092,7 @@
     };
 
     function connectGoogleDrive(forceSwitch = false) {
+      if (guardPracticeModeBlocked('Gmail / Google Drive', 'Gmail / Google Drive')) return;
       const bn = state.lang === 'bn';
       // On Android APK, NEVER open embedded WebView OAuth popup — use Play Services AuthorizationClient bridge.
       if (isNativeAndroidAuthAvailable()) {
@@ -9028,6 +9158,7 @@
     }
 
     function disconnectGoogleDrive() {
+      if (guardPracticeModeBlocked('Google ডিসকানেক্ট', 'Google disconnect')) return;
       if (isNativeAndroidAuthAvailable() && typeof window.AndroidAuthBridge.signOut === 'function') {
         try {
           window.AndroidAuthBridge.signOut();
@@ -9183,6 +9314,10 @@
     }
 
     async function syncToGoogleDriveNow(silent = false, didRetry = false) {
+      if (isPracticeMode) {
+        if (!silent) guardPracticeModeBlocked('Google Drive ব্যাকআপ', 'Google Drive backup');
+        return;
+      }
       if (!driveAccessToken && driveUserEmail && !didRetry && isNativeAndroidAuthAvailable()) {
         await trySilentDriveRefresh('sync');
       }
@@ -9261,6 +9396,7 @@
     }
 
     async function restoreFromGoogleDrive(didRetry = false) {
+      if (guardPracticeModeBlocked('Drive Restore', 'Drive Restore')) return;
       const bn = state.lang === 'bn';
       if (!driveAccessToken && driveUserEmail && !didRetry && isNativeAndroidAuthAvailable()) {
         await trySilentDriveRefresh('restore');
@@ -9504,6 +9640,7 @@
     }
 
     function openUnifiedRestoreModal() {
+      if (guardPracticeModeBlocked('Restore / ব্যাকআপ', 'Restore & backup')) return;
       navPush('restore_hub', () => openUnifiedRestoreModal());
       const bn = state.lang === 'bn';
       let driveEmail = driveUserEmail;
@@ -9558,6 +9695,7 @@
     let _deletedTabReqSeq = 0;
 
     function openDeletedItemsUnifiedPopup(preferredSource = '') {
+      if (guardPracticeModeBlocked('Restore / Recycle Bin', 'Restore & Recycle Bin')) return;
       const initialSource = (preferredSource === 'drive' || preferredSource === 'local_folder')
         ? preferredSource
         : (driveAccessToken ? 'drive' : 'local_folder');
@@ -9658,6 +9796,7 @@
     }
 
     async function restoreFullFromDriveDirect() {
+      if (guardPracticeModeBlocked('Drive Restore', 'Drive Restore')) return;
       const bn = state.lang === 'bn';
       showToast(bn ? '⏳ Google Drive থেকে ব্যাকআপ আনা হচ্ছে...' : '⏳ Fetching backup from Google Drive...');
       const res = await fetchDriveBackupEnvelopeWithAuth();
@@ -9670,6 +9809,7 @@
     }
 
     async function restoreFullFromLocalDirect() {
+      if (guardPracticeModeBlocked('Local Restore', 'Local Restore')) return;
       const bn = state.lang === 'bn';
       if (!hasDriveConnected()) {
         showToast(bn ? 'আগে Google Drive থেকে ব্যাকআপ Restore করুন!' : 'Restore from Google Drive first!');
@@ -10764,6 +10904,10 @@
     }
 
     function uploadJsonBackup(event) {
+      if (guardPracticeModeBlocked('JSON Restore', 'JSON Restore')) {
+        if (event?.target) event.target.value = '';
+        return;
+      }
       const file = event?.target?.files?.[0];
       if (event?.target) event.target.value = '';
       if (!file) return;
@@ -10862,6 +11006,7 @@
     }
 
     function saveToNativeBackupFolder(silent = false) {
+      if (isPracticeMode) return false;
       if (!window.AgroTracAndroid) return false;
       try {
         const existing = readNativeBackupEnvelope();
@@ -10896,6 +11041,7 @@
     }
 
     async function openLocalFolderRestore() {
+      if (guardPracticeModeBlocked('Local Folder Restore', 'Local Folder Restore')) return;
       const bn = state.lang === 'bn';
       const envelope = await readCurrentLocalFolderEnvelope();
       if (!envelope) {
@@ -10910,6 +11056,7 @@
     }
 
     function confirmClearSelectedLocalFolder() {
+      if (guardPracticeModeBlocked('ফোল্ডার পরিবর্তন', 'Folder management')) return;
       const bn = state.lang === 'bn';
       confirmAction(
         bn ? 'Clear Folder?' : 'Clear Folder?',
@@ -10919,6 +11066,7 @@
     }
 
     function clearSelectedLocalFolder() {
+      if (isPracticeMode) return;
       localDirHandle = null;
       if (window.AgroTracAndroid && typeof window.AgroTracAndroid.clearBackupFolder === 'function') {
         try { window.AgroTracAndroid.clearBackupFolder(); } catch {}
@@ -10933,7 +11081,7 @@
     }
 
     window.onAndroidBackupFolderChanged = function(label) {
-      if (_silentLogoutInProgress) {
+      if (_silentLogoutInProgress || isPracticeMode) {
         updateLocalSaveDot();
         return;
       }
@@ -10976,6 +11124,7 @@
     };
 
     async function writeFilesToLocalFolder(dirHandle) {
+      if (isPracticeMode) return null;
       // Single JSON file ONLY — preserve all existing snapshots[] and never overwrite with empty state.
       const existing = await readWebFolderBackupEnvelope(dirHandle);
       if (countStateRecords(state) === 0 && envelopeHasRestoreData(existing)) {
@@ -11013,6 +11162,7 @@
     }
 
     async function handleLocalSaveIconClick() {
+      if (guardPracticeModeBlocked('লোকাল ব্যাকআপ', 'Local backup')) return;
       const bn = state.lang === 'bn';
       if (getNativeFolderLabel()) {
         const ok = saveToNativeBackupFolder(false);
@@ -11154,6 +11304,7 @@
       }
     }
     async function pickLocalFolderAndSave() {
+      if (guardPracticeModeBlocked('ফোল্ডার সিলেক্ট বা ব্যাকআপ', 'Folder selection & backup')) return;
       const bn = state.lang === 'bn';
       if (!hasDriveConnected()) {
         showToast(bn ? '⚠️ আগে Google Drive সেভ করুন!' : '⚠️ Please connect Google Drive first!');
@@ -13263,27 +13414,11 @@
         }
       });
       window.addEventListener('pageshow', () => {
-        const welcome = document.getElementById('welcome-screen');
-        if (welcome && !welcome.classList.contains('hidden')) {
-          _silentLogoutInProgress = false;
-          initWelcomeScreen();
-        }
+        if (typeof window.onAndroidAppResumed === 'function') window.onAndroidAppResumed();
       });
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
-          const welcome = document.getElementById('welcome-screen');
-          if (welcome && !welcome.classList.contains('hidden')) {
-            _silentLogoutInProgress = false;
-            initWelcomeScreen();
-          }
-          if (driveUserEmail && isNativeAndroidAuthAvailable()) {
-            let meta = {};
-            try { meta = JSON.parse(localStorage.getItem(DRIVE_META_KEY) || '{}'); } catch {}
-            const exp = Number(meta.expiresAt || 0);
-            if (!driveAccessToken || (exp > 0 && exp - Date.now() < 5 * 60 * 1000)) {
-              trySilentDriveRefresh('resume');
-            }
-          }
+          if (typeof window.onAndroidAppResumed === 'function') window.onAndroidAppResumed();
         }
       });
       try {

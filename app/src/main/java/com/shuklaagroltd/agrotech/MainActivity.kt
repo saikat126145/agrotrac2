@@ -231,6 +231,10 @@ private fun AgroTracScreen(
     rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
       authBridgeHolder[0]?.handleAuthorizationIntent(result.resultCode, result.data)
     }
+  val accountPickerLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+      authBridgeHolder[0]?.handleAccountPickerResult(result.resultCode, result.data)
+    }
 
   val notificationPermissionLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
@@ -250,6 +254,10 @@ private fun AgroTracScreen(
         onLaunchResolution = { req ->
           markExternalPickerLaunched()
           authIntentSenderLauncher.launch(req)
+        },
+        onLaunchAccountPicker = { pickerIntent ->
+          markExternalPickerLaunched()
+          accountPickerLauncher.launch(pickerIntent)
         },
       ).also { authBridgeHolder[0] = it }
     }
@@ -383,15 +391,50 @@ private fun AgroTracScreen(
       return@BackHandler
     }
     webView.evaluateJavascript(
-      "(function(){ if (typeof modalStack !== 'undefined' && modalStack.length > 0 && typeof navBack === 'function') { navBack(); return 'handled'; } return 'exit'; })()"
+      "(function(){" +
+        "var wl=document.getElementById('welcome-login-overlay');" +
+        "if(wl && !wl.classList.contains('hidden')){" +
+          "if(typeof closeWelcomeLoginFormModal==='function') closeWelcomeLoginFormModal();" +
+          "if(typeof initWelcomeScreen==='function') initWelcomeScreen();" +
+          "return 'handled';" +
+        "}" +
+        "var fp=document.getElementById('forgot-pin-overlay');" +
+        "if(fp && !fp.classList.contains('hidden')){" +
+          "if(typeof closeForgotPinModal==='function') closeForgotPinModal();" +
+          "return 'handled';" +
+        "}" +
+        "var cal=document.getElementById('agro-cal-overlay');" +
+        "if(cal && !cal.classList.contains('hidden')){" +
+          "if(typeof closeGreenCalendar==='function') closeGreenCalendar();" +
+          "return 'handled';" +
+        "}" +
+        "if(typeof modalStack!=='undefined' && modalStack.length>0 && typeof navBack==='function'){" +
+          "navBack(true);" +
+          "return 'handled';" +
+        "}" +
+        "var ws=document.getElementById('welcome-screen');" +
+        "if(ws && !ws.classList.contains('hidden')){" +
+          "return 'minimize';" +
+        "}" +
+        "if(typeof activeBodyView!=='undefined' && typeof activeTab!=='undefined' && (activeBodyView!=='ledger' || activeTab!=='all')){" +
+          "activeBodyView='ledger'; activeTab='all';" +
+          "if(typeof pageState!=='undefined') pageState.home=1;" +
+          "if(typeof renderHome==='function') renderHome();" +
+          "return 'handled';" +
+        "}" +
+        "return 'exit';" +
+      "})()"
     ) { result ->
-      if (result == "\"handled\"") {
-        return@evaluateJavascript
-      }
-      if (webView.canGoBack()) {
-        webView.goBack()
-      } else {
-        onExitRequested()
+      when (result) {
+        "\"handled\"" -> return@evaluateJavascript
+        "\"minimize\"" -> activity.moveTaskToBack(true)
+        else -> {
+          if (webView.canGoBack()) {
+            webView.goBack()
+          } else {
+            onExitRequested()
+          }
+        }
       }
     }
   }
@@ -400,13 +443,22 @@ private fun AgroTracScreen(
     val observer = LifecycleEventObserver { _, event ->
       when (event) {
         Lifecycle.Event.ON_RESUME -> {
-          webViewRef?.onResume()
-          // Reset picker suppression after returning cleanly
-          if (suppressAutoLockUntilMs > 0L && System.currentTimeMillis() > suppressAutoLockUntilMs) {
-            suppressAutoLockUntilMs = 0L
-          } else if (suppressAutoLockUntilMs > 0L) {
-            // Allow a brief grace after returning from a picker
-            suppressAutoLockUntilMs = 0L
+          val wv = webViewRef
+          wv?.onResume()
+          wv?.resumeTimers()
+          suppressAutoLockUntilMs = 0L
+          wv?.post {
+            val rootInsets = ViewCompat.getRootWindowInsets(wv)
+            if (rootInsets != null) {
+              val fresh = computeSafeInsetsDp(wv, rootInsets)
+              latestInsets = fresh
+              lastPushedInsets = fresh
+              applySafeInsetsToWebView(wv, fresh)
+            }
+            wv.evaluateJavascript(
+              "(function(){ if (typeof window.onAndroidAppResumed === 'function') { window.onAndroidAppResumed(); } })();",
+              null,
+            )
           }
         }
         Lifecycle.Event.ON_PAUSE -> webViewRef?.onPause()

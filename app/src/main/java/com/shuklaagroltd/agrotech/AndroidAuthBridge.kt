@@ -1,5 +1,7 @@
 package com.shuklaagroltd.agrotech
 
+import android.accounts.Account
+import android.accounts.AccountManager
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -9,13 +11,16 @@ import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.result.IntentSenderRequest
+import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.AccountPicker
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.security.MessageDigest
 import org.json.JSONObject
 
@@ -23,10 +28,13 @@ class AndroidAuthBridge(
   private val activity: Activity,
   private val webViewProvider: () -> WebView?,
   private val onLaunchResolution: (IntentSenderRequest) -> Unit,
+  private val onLaunchAccountPicker: (Intent) -> Unit,
 ) {
   private val prefs = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
   private val authClient by lazy { Identity.getAuthorizationClient(activity) }
   @Volatile private var silentRefreshInFlight = false
+  @Volatile private var authFlowSeq = 0L
+  @Volatile private var pendingPickedEmail: String = ""
 
   @JavascriptInterface
   fun isAndroidApp(): Boolean = true
@@ -81,7 +89,16 @@ class AndroidAuthBridge(
 
   @JavascriptInterface
   fun signInWithGoogle() {
-    activity.runOnUiThread { startAuthorization(silent = false) }
+    activity.runOnUiThread {
+      authFlowSeq += 1L
+      val savedEmail = prefs.getString(KEY_EMAIL, "").orEmpty().trim()
+      if (savedEmail.isEmpty()) {
+        launchAccountPickerForAuthorization()
+      } else {
+        pendingPickedEmail = savedEmail
+        startAuthorization(silent = false, targetAccount = Account(savedEmail, GOOGLE_ACCOUNT_TYPE))
+      }
+    }
   }
 
   @JavascriptInterface
@@ -100,21 +117,33 @@ class AndroidAuthBridge(
       }
       if (silentRefreshInFlight) return@runOnUiThread
       silentRefreshInFlight = true
-      startAuthorization(silent = true)
+      startAuthorization(silent = true, targetAccount = Account(savedEmail, GOOGLE_ACCOUNT_TYPE))
     }
   }
 
   @JavascriptInterface
   fun switchGoogleAccount() {
     activity.runOnUiThread {
+      authFlowSeq += 1L
+      val oldToken = prefs.getString(KEY_ACCESS_TOKEN, "").orEmpty()
       clearLocalSession()
+      pendingPickedEmail = ""
+      if (oldToken.isNotEmpty()) {
+        Thread {
+          try {
+            GoogleAuthUtil.clearToken(activity.applicationContext, oldToken)
+          } catch (e: Exception) {
+            Log.w(TAG, "Failed clearing cached Google token before switch", e)
+          }
+        }.start()
+      }
       try {
         Identity.getSignInClient(activity).signOut().addOnCompleteListener {
-          startAuthorization()
+          launchAccountPickerForAuthorization()
         }
       } catch (e: Exception) {
-        Log.w(TAG, "Sign-out before switch failed; continuing with authorize", e)
-        startAuthorization()
+        Log.w(TAG, "Sign-out before switch failed; continuing with account picker", e)
+        launchAccountPickerForAuthorization()
       }
     }
   }
@@ -122,7 +151,26 @@ class AndroidAuthBridge(
   @JavascriptInterface
   fun signOut() {
     activity.runOnUiThread {
+      val seqAtLogout = authFlowSeq
+      val oldToken = prefs.getString(KEY_ACCESS_TOKEN, "").orEmpty()
       clearLocalSession()
+      pendingPickedEmail = ""
+      silentRefreshInFlight = false
+
+      // Clear local token cache and revoke OAuth grant so the next sign-in always shows consent/Continue.
+      if (oldToken.isNotEmpty()) {
+        Thread {
+          try {
+            GoogleAuthUtil.clearToken(activity.applicationContext, oldToken)
+          } catch (e: Exception) {
+            Log.w(TAG, "Failed clearing cached token during sign-out", e)
+          }
+          if (authFlowSeq == seqAtLogout) {
+            revokeTokenBestEffort(oldToken)
+          }
+        }.start()
+      }
+
       try {
         Identity.getSignInClient(activity).signOut().addOnCompleteListener {
           notifySignOut()
@@ -130,6 +178,63 @@ class AndroidAuthBridge(
       } catch (_: Exception) {
         notifySignOut()
       }
+    }
+  }
+
+  private fun launchAccountPickerForAuthorization() {
+    try {
+      val options =
+        AccountPicker.AccountChooserOptions.Builder()
+          .setAllowableAccountsTypes(listOf(GOOGLE_ACCOUNT_TYPE))
+          .setAlwaysShowAccountPicker(true)
+          .build()
+      val intent = AccountPicker.newChooseAccountIntent(options)
+      onLaunchAccountPicker(intent)
+    } catch (e: Exception) {
+      Log.w(TAG, "AccountPicker unavailable; falling back to direct AuthorizationClient", e)
+      startAuthorization(silent = false, targetAccount = null)
+    }
+  }
+
+  fun handleAccountPickerResult(resultCode: Int, data: Intent?) {
+    if (resultCode != Activity.RESULT_OK || data == null) {
+      pendingPickedEmail = ""
+      notifyError("Google account selection cancelled.")
+      return
+    }
+    val accountName = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME).orEmpty().trim()
+    val accountType =
+      data.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE).orEmpty().ifBlank { GOOGLE_ACCOUNT_TYPE }
+    if (accountName.isEmpty()) {
+      pendingPickedEmail = ""
+      notifyError("Could not read selected Gmail account.")
+      return
+    }
+    pendingPickedEmail = accountName
+    startAuthorization(silent = false, targetAccount = Account(accountName, accountType))
+  }
+
+  private fun revokeTokenBestEffort(token: String) {
+    var conn: HttpURLConnection? = null
+    try {
+      val url = URL("https://oauth2.googleapis.com/revoke")
+      val payload = ("token=" + URLEncoder.encode(token, "UTF-8")).toByteArray(Charsets.UTF_8)
+      conn = (url.openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        doOutput = true
+        connectTimeout = 5000
+        readTimeout = 5000
+        setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        setFixedLengthStreamingMode(payload.size)
+      }
+      conn.outputStream.use { it.write(payload) }
+      // Reading responseCode commits the request; ignore non-2xx since token may already be expired.
+      val code = conn.responseCode
+      Log.d(TAG, "Token revoke HTTP status: $code")
+    } catch (e: Exception) {
+      Log.w(TAG, "Token revoke failed (continuing sign-out)", e)
+    } finally {
+      conn?.disconnect()
     }
   }
 
@@ -151,6 +256,7 @@ class AndroidAuthBridge(
 
   fun handleAuthorizationIntent(resultCode: Int, data: Intent?) {
     if (data == null) {
+      pendingPickedEmail = ""
       notifyError(
         if (resultCode == Activity.RESULT_CANCELED) {
           "Google Sign-In cancelled (RESULT_CANCELED)."
@@ -163,23 +269,30 @@ class AndroidAuthBridge(
     try {
       val result = authClient.getAuthorizationResultFromIntent(data)
       if (resultCode != Activity.RESULT_OK && result.accessToken.isNullOrEmpty()) {
+        pendingPickedEmail = ""
         notifyError("Google Sign-In cancelled (resultCode=$resultCode).")
         return
       }
       handleAuthorizationResult(result)
     } catch (e: ApiException) {
+      pendingPickedEmail = ""
       Log.w(TAG, "Authorization result error: ${e.statusCode}", e)
       notifyError(describeApiException(e))
     } catch (e: Exception) {
+      pendingPickedEmail = ""
       Log.w(TAG, "Authorization intent parsing failed", e)
       notifyError(e.message ?: "Google authorization failed.")
     }
   }
 
-  private fun startAuthorization(silent: Boolean = false) {
+  private fun startAuthorization(silent: Boolean = false, targetAccount: Account? = null) {
     try {
       val scopes = listOf(Scope(SCOPE_DRIVE_FILE), Scope(SCOPE_USERINFO_EMAIL))
-      val request = AuthorizationRequest.builder().setRequestedScopes(scopes).build()
+      val builder = AuthorizationRequest.builder().setRequestedScopes(scopes)
+      if (targetAccount != null) {
+        builder.setAccount(targetAccount)
+      }
+      val request = builder.build()
       authClient
         .authorize(request)
         .addOnSuccessListener { result ->
@@ -195,10 +308,12 @@ class AndroidAuthBridge(
                 val req = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
                 onLaunchResolution(req)
               } catch (e: Exception) {
+                pendingPickedEmail = ""
                 Log.w(TAG, "Failed launching auth resolution", e)
-                notifyError("Could not open Google account picker.")
+                notifyError("Could not open Google consent screen.")
               }
             } else {
+              pendingPickedEmail = ""
               notifyError("Google authorization resolution unavailable.")
             }
           } else {
@@ -223,6 +338,7 @@ class AndroidAuthBridge(
             silentRefreshInFlight = false
             notifySilentRefreshResult(false, "", prefs.getString(KEY_EMAIL, "").orEmpty())
           } else {
+            pendingPickedEmail = ""
             val detail =
               if (e is ApiException) describeApiException(e)
               else (e.message ?: "Google authorization failed. Check Play Services & SHA-1 config.")
@@ -235,6 +351,7 @@ class AndroidAuthBridge(
         silentRefreshInFlight = false
         notifySilentRefreshResult(false, "", prefs.getString(KEY_EMAIL, "").orEmpty())
       } else {
+        pendingPickedEmail = ""
         notifyError(e.message ?: "Failed to start Google Sign-In.")
       }
     }
@@ -243,22 +360,29 @@ class AndroidAuthBridge(
   private fun handleAuthorizationResult(result: AuthorizationResult) {
     val token = result.accessToken.orEmpty()
     if (token.isEmpty()) {
+      pendingPickedEmail = ""
       notifyError("Google did not return an access token.")
       return
     }
+    val picked = pendingPickedEmail.trim()
+    pendingPickedEmail = ""
     val expiresAt = System.currentTimeMillis() + TOKEN_TTL_MS
-    prefs
-      .edit()
-      .putString(KEY_ACCESS_TOKEN, token)
-      .putLong(KEY_EXPIRES_AT, expiresAt)
-      .apply()
+    val editor =
+      prefs
+        .edit()
+        .putString(KEY_ACCESS_TOKEN, token)
+        .putLong(KEY_EXPIRES_AT, expiresAt)
+    if (picked.isNotEmpty()) {
+      editor.putString(KEY_EMAIL, picked)
+    }
+    editor.apply()
 
-    fetchEmailAndNotify(token)
+    fetchEmailAndNotify(token, picked)
   }
 
-  private fun fetchEmailAndNotify(accessToken: String) {
+  private fun fetchEmailAndNotify(accessToken: String, fallbackEmail: String = "") {
     Thread {
-      var email = prefs.getString(KEY_EMAIL, "").orEmpty()
+      var email = fallbackEmail.ifBlank { prefs.getString(KEY_EMAIL, "").orEmpty() }
       var conn: HttpURLConnection? = null
       try {
         val url = URL("https://www.googleapis.com/oauth2/v2/userinfo")
@@ -346,6 +470,7 @@ class AndroidAuthBridge(
     private const val KEY_EXPIRES_AT = "expires_at"
     private const val SCOPE_DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"
     private const val SCOPE_USERINFO_EMAIL = "https://www.googleapis.com/auth/userinfo.email"
+    private const val GOOGLE_ACCOUNT_TYPE = "com.google"
     private const val TOKEN_TTL_MS = 55L * 60L * 1000L
   }
 }
