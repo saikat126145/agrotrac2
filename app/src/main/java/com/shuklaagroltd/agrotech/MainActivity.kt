@@ -159,7 +159,7 @@ private fun AgroTracScreen(
   val mainHandler = remember { Handler(Looper.getMainLooper()) }
   val configuration = LocalConfiguration.current
   val targetTextZoom = remember(configuration.fontScale) {
-    (configuration.fontScale * 100f).roundToInt().coerceIn(95, 125)
+    (configuration.fontScale * 100f).roundToInt().coerceIn(95, 112)
   }
   var webViewRef by remember { mutableStateOf<WebView?>(null) }
   var webViewGeneration by remember { mutableIntStateOf(0) }
