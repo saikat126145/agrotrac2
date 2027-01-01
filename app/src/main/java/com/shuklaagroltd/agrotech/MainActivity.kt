@@ -416,10 +416,13 @@ private fun AgroTracScreen(
         "if(ws && !ws.classList.contains('hidden')){" +
           "return 'minimize';" +
         "}" +
-        "if(typeof activeBodyView!=='undefined' && typeof activeTab!=='undefined' && (activeBodyView!=='ledger' || activeTab!=='all')){" +
-          "activeBodyView='ledger'; activeTab='all';" +
-          "if(typeof pageState!=='undefined') pageState.home=1;" +
-          "if(typeof renderHome==='function') renderHome();" +
+        "var mh=document.getElementById('mode-hub-screen');" +
+        "if(mh && !mh.classList.contains('hidden')){" +
+          "if(typeof logoutToWelcomeScreen==='function'){ logoutToWelcomeScreen(); return 'handled'; }" +
+          "return 'minimize';" +
+        "}" +
+        "if(typeof openModeHub==='function'){" +
+          "openModeHub();" +
           "return 'handled';" +
         "}" +
         "return 'exit';" +
