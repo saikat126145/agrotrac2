@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -143,6 +144,7 @@ private fun applySafeInsetsToWebView(webView: WebView?, insets: SafeInsetsDp) {
       "r.style.setProperty('--safe-left','${insets.left}px');" +
       "r.style.setProperty('--safe-right','${insets.right}px');" +
       "r.style.setProperty('--ime-bottom','${insets.imeBottom}px');" +
+      "if(typeof window.onAndroidImeChanged==='function'){window.onAndroidImeChanged(${insets.imeBottom});}" +
       "})();"
   wv.post { wv.evaluateJavascript(js, null) }
 }
@@ -484,9 +486,9 @@ private fun AgroTracScreen(
     }
   }
 
-  // True edge-to-edge full-screen WebView; live system bar / cutout / keyboard insets are pushed
-  // directly into index.html's --safe-top / --safe-bottom / --safe-left / --safe-right / --ime-bottom.
-  Box(modifier = Modifier.fillMaxSize().testTag("agrotrac_webview_container")) {
+  // True edge-to-edge full-screen WebView; imePadding shrinks WebView above soft keyboard
+  // so bottom inputs and buttons never get obscured behind the IME.
+  Box(modifier = Modifier.fillMaxSize().imePadding().testTag("agrotrac_webview_container")) {
     if (showRecoveryUi) {
       Column(
         modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
