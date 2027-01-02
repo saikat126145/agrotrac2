@@ -1181,12 +1181,15 @@
       }
       return baseIso;
     }
+    function shortenBnMonthLabel(str) {
+      return String(str || '').replace(/অগ্রহা(?:\u09af\u09bc|\u09df|\u09af)ণ/g, 'অগ্র:');
+    }
     function formatDate(iso, lang = state.lang) {
       if (!iso) return '-';
       const parts = String(iso).split('-');
       if (parts.length !== 3) return iso;
       const y = Number(parts[0]), m = Number(parts[1]), d = Number(parts[2]);
-      if (lang === 'bn') return computeWestBengalBanglaDate(y, m, d);
+      if (lang === 'bn') return shortenBnMonthLabel(computeWestBengalBanglaDate(y, m, d));
       return `${d} ${EN_MONTHS[Math.max(0, Math.min(11, m - 1))]}, ${y}`;
     }
 
@@ -1554,6 +1557,29 @@
     function getCropLabel(cropId, bn = state.lang === 'bn') {
       const m = getCropMeta(cropId);
       return bn ? (m.bn || m.en) : (m.en || m.bn);
+    }
+    function getCustomerPrimaryCropIcon(c, scopeObj = null) {
+      const s = scopeObj ? parseScopeFilter(scopeObj) : { service: 'all', crop: 'all' };
+      const allEnt = Array.isArray(c?.entries) ? c.entries : [];
+      const matching = (s.service === 'all' && s.crop === 'all')
+        ? allEnt
+        : allEnt.filter(e => entryMatchesScope(e, s));
+      if (matching.length > 0) {
+        const latest = matching.slice().sort(compareByDateDesc)[0];
+        const cm = getCropMeta(getEntryCrop(latest));
+        if (cm && cm.icon) return cm.icon;
+      }
+      if (s.crop && s.crop !== 'all') {
+        const cm = getCropMeta(s.crop);
+        if (cm && cm.icon) return cm.icon;
+      }
+      const ods = Array.isArray(c?.openingDues) ? c.openingDues : [];
+      const matchedOd = ods.find(od => openingDueMatchesScope(od, s) && od.crop && od.crop !== 'all');
+      if (matchedOd) {
+        const cm = getCropMeta(matchedOd.crop);
+        if (cm && cm.icon) return cm.icon;
+      }
+      return '🌾';
     }
     function getServiceMeta(serviceId) {
       const s = String(serviceId || 'plowing').trim();
@@ -4612,6 +4638,17 @@
       const item = map[status] || map.draft;
       return `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold ${item.cls}">${item.lbl}</span>`;
     }
+    function compactStatusBadge(status) {
+      const bn = state.lang === 'bn';
+      const map = {
+        draft:   { cls: 'bg-slate-200 text-slate-800',     lbl: bn ? 'ড্রা.' : 'D' },
+        unpaid:  { cls: 'bg-rose-100 text-rose-700',       lbl: bn ? 'বাকি' : 'Due' },
+        partial: { cls: 'bg-amber-100 text-amber-800',     lbl: bn ? 'আং.' : 'Part' },
+        paid:    { cls: 'bg-emerald-100 text-emerald-700', lbl: bn ? 'শোধ' : 'Paid' }
+      };
+      const item = map[status] || map.draft;
+      return `<span class="inline-block px-1 py-0.5 rounded-full text-[9px] font-extrabold leading-none whitespace-nowrap ${item.cls}">${item.lbl}</span>`;
+    }
     function formatCustomerNameStatusBracket(c, bn = state.lang === 'bn', scope = null) {
       const t = calcCustomerTotals(c, scope);
       if (t.advance > 0) {
@@ -6468,8 +6505,8 @@
           <span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">🔍</span>
         </div>
         <div class="overflow-x-auto flex-1 border border-slate-200 rounded-xl">
-          <table class="w-full text-left border-collapse">
-            <thead class="sticky top-0 z-10"><tr class="bg-amber-50 border-b text-xs font-extrabold text-slate-700"><th class="px-2.5 py-2.5">${bn ? 'গ্রাহক ও জমি' : 'Customer & Land'}</th><th class="px-2 py-2.5 text-right">${bn ? 'মোট বিল' : 'Gross'}</th><th class="px-2 py-2.5 text-right">${bn ? 'ছাড়' : 'Discount'}</th><th class="px-2 py-2.5 text-center">${bn ? 'অ্যাকশন' : 'Action'}</th></tr></thead>
+          <table class="w-full text-left border-collapse table-auto">
+            <thead class="sticky top-0 z-10"><tr class="bg-amber-50 border-b text-[10px] sm:text-xs font-extrabold text-slate-700"><th class="px-1.5 py-2">${bn ? 'গ্রাহক' : 'Customer'}</th><th class="px-1 py-2 text-right whitespace-nowrap">${bn ? 'মোট বিল' : 'Gross'}</th><th class="px-1 py-2 text-right whitespace-nowrap">${bn ? 'ছাড়' : 'Disc'}</th><th class="px-1 py-2 text-center whitespace-nowrap">${bn ? 'অ্যা.' : 'Act'}</th></tr></thead>
             <tbody id="discount-popup-tbody"></tbody>
           </table>
         </div>
@@ -6499,20 +6536,18 @@
       const slice = rows;
       tbody.innerHTML = slice.length ? slice.map((c, i) => {
         const t = calcCustomerTotals(c, scope);
-        const lands = (c.entries || []).map(e => displayText(e.landName || '-')).filter(Boolean).slice(0, 3).join(', ');
+        const scopedEnt = isDefaultAllScope(scope) ? (c.entries || []) : (c.entries || []).filter(e => entryMatchesScope(e, scope));
+        const cropIcon = getCustomerPrimaryCropIcon(c, scope);
         return `<tr onclick="openCustomerHistory('${c.id}')" class="${i % 2 === 0 ? 'excel-row-green' : 'excel-row-brown'} cursor-pointer hover:brightness-95 transition border-b border-slate-200">
-          <td class="px-2.5 py-2.5 font-extrabold text-slate-900 min-w-[130px]">
-            <div class="leading-tight break-words">${escapeHtml(displayText(c.name))}</div>
-            ${c.phone ? `<div class="text-[11px] font-bold text-slate-500 mt-0.5">📞 ${escapeHtml(bn ? toBnNum(c.phone) : c.phone)}</div>` : ''}
-            ${lands ? `<div class="text-[11px] font-semibold text-slate-500 mt-0.5 break-words">🌱 ${escapeHtml(lands)} (${fmtNum((c.entries || []).length)})</div>` : ''}
+          <td class="px-1.5 py-2 font-extrabold text-slate-900 max-w-[140px]">
+            <div class="inline-flex items-center gap-1 min-w-0 max-w-full text-[11px] sm:text-xs leading-tight"><span class="text-xs leading-none shrink-0">${cropIcon}</span><span class="truncate">${escapeHtml(displayText(c.name))}</span><span class="text-[10px] font-bold text-slate-500 shrink-0">(${fmtNum(scopedEnt.length)})</span></div>
           </td>
-          <td class="px-2 py-2.5 text-right font-bold whitespace-nowrap">${fmtMoney(t.grossTotal)}</td>
-          <td class="px-2 py-2.5 text-right font-extrabold text-amber-700 whitespace-nowrap">${fmtMoney(t.discount)}</td>
-          <td class="px-2 py-2.5 text-center whitespace-nowrap" onclick="event.stopPropagation()">
-            <div class="flex items-center justify-center gap-1">
-              <button type="button" onclick="openEditDiscountModal('${c.id}')" title="${bn ? 'ছাড় এডিট' : 'Edit Discount'}" class="min-w-[36px] min-h-[36px] px-1.5 py-1 rounded bg-amber-50 border border-amber-200 text-xs font-extrabold">✏️</button>
-              <button type="button" onclick="openCustomerHistory('${c.id}')" title="${bn ? 'হিস্ট্রি' : 'History'}" class="min-w-[36px] min-h-[36px] px-1.5 py-1 rounded bg-white border border-slate-200 text-xs font-extrabold">📜</button>
-              <button type="button" onclick="clearSettlementDiscount('${c.id}')" title="${bn ? 'ছাড় মুছুন' : 'Delete Discount'}" class="min-w-[36px] min-h-[36px] px-1.5 py-1 rounded bg-rose-50 border border-rose-200 text-xs font-extrabold">🗑️</button>
+          <td class="px-1 py-2 text-right font-bold text-[10.5px] sm:text-xs whitespace-nowrap tabular-nums">${fmtMoney(t.grossTotal)}</td>
+          <td class="px-1 py-2 text-right font-extrabold text-amber-700 text-[10.5px] sm:text-xs whitespace-nowrap tabular-nums">${fmtMoney(t.discount)}</td>
+          <td class="px-1 py-1.5 text-center whitespace-nowrap" onclick="event.stopPropagation()">
+            <div class="inline-flex items-center justify-center gap-0.5">
+              <button type="button" onclick="openEditDiscountModal('${c.id}')" title="${bn ? 'ছাড় এডিট' : 'Edit Discount'}" class="min-w-[28px] min-h-[30px] px-1 py-0.5 rounded bg-amber-50 border border-amber-200 text-[11px] font-extrabold">✏️</button>
+              <button type="button" onclick="clearSettlementDiscount('${c.id}')" title="${bn ? 'ছাড় মুছুন' : 'Delete Discount'}" class="min-w-[28px] min-h-[30px] px-1 py-0.5 rounded bg-rose-50 border border-rose-200 text-[11px] font-extrabold">🗑️</button>
             </div>
           </td>
         </tr>`;
@@ -7252,10 +7287,9 @@
             <input id="ne-dmin" type="number" min="0" step="any" onfocus="guardFolderOnNewEntryFocus(this)" placeholder="0" class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
           </div>
         </div>
-        <div class="agro-sticky-footer grid grid-cols-3 gap-1.5">
-          <button type="button" onclick="submitNewEntry(false)" class="py-2 px-1.5 rounded-xl btn-3d btn-green text-white font-extrabold text-[11px] min-h-[44px] whitespace-nowrap">💾 ${bn ? 'ড্রাফট সেভ' : 'Save Draft'}</button>
-          <button type="button" onclick="submitNewEntry(true)" class="py-2 px-1.5 rounded-xl btn-3d btn-blue text-white font-extrabold text-[11px] min-h-[44px] whitespace-nowrap">🧮 ${bn ? 'হিসাব করুন' : 'Calculate'}</button>
-          <button type="button" onclick="openEntryQuickHistoryFromModal('plowing')" class="py-2 px-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-[11px] min-h-[44px] whitespace-nowrap shadow">📜 ${bn ? 'হিস্ট্রি' : 'History'}</button>
+        <div class="agro-sticky-footer grid grid-cols-2 gap-2">
+          <button type="button" onclick="submitNewEntry(false)" class="py-2.5 px-2 rounded-xl btn-3d btn-green text-white font-extrabold text-xs min-h-[48px] leading-tight text-center">💾 ${bn ? 'ড্রাফট সেভ' : 'Save Draft'}</button>
+          <button type="button" onclick="openEntryQuickHistoryFromModal('plowing')" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs min-h-[48px] leading-tight text-center shadow">📜 ${bn ? 'হিস্ট্রি' : 'History'}</button>
         </div>
       `, 'max-w-full', true);
     }
@@ -8716,8 +8750,8 @@
           <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">🔍</span>
         </div>
         <div class="overflow-x-auto flex-1 border border-slate-200 rounded-xl">
-          <table class="w-full text-left border-collapse">
-            <thead class="sticky top-0 z-10"><tr class="bg-slate-100 border-b text-xs font-extrabold text-slate-700"><th class="px-2.5 py-2.5">${bn ? 'গ্রাহক ও জমি' : 'Customer & Land'}</th><th class="px-2 py-2.5 text-right">${bn ? 'বিল' : 'Net'}</th><th class="px-2 py-2.5 text-right">${bn ? 'দিয়েছে' : 'Paid'}</th><th class="px-2 py-2.5 text-right">${bn ? 'বাকি' : 'Due'}</th><th class="px-2 py-2.5 text-center">${bn ? 'স্ট্যাটাস' : 'Status'}</th></tr></thead>
+          <table class="w-full text-left border-collapse table-auto">
+            <thead class="sticky top-0 z-10"><tr class="bg-slate-100 border-b text-[10px] sm:text-xs font-extrabold text-slate-700"><th class="px-1 py-2">${bn ? 'গ্রাহক' : 'Customer'}</th><th class="px-1 py-2 text-right whitespace-nowrap">${bn ? 'বিল' : 'Net'}</th><th class="px-1 py-2 text-right whitespace-nowrap">${bn ? 'দিয়েছে' : 'Paid'}</th><th class="px-1 py-2 text-right whitespace-nowrap">${bn ? 'বাকি' : 'Due'}</th><th class="px-1 py-2 text-center whitespace-nowrap">${bn ? 'স্ট্যা.' : 'St.'}</th></tr></thead>
             <tbody id="all-ledger-tbody"></tbody>
           </table>
         </div>
@@ -8755,23 +8789,18 @@
       tbody.innerHTML = rows.length ? rows.map((c, i) => {
         const t = calcCustomerTotals(c, scope);
         const scopedEnt = isAll ? (c.entries || []) : (c.entries || []).filter(e => entryMatchesScope(e, scope));
-        const lands = scopedEnt.map(e => displayText(e.landName || '-')).filter(Boolean).slice(0, 3).join(', ');
+        const cropIcon = getCustomerPrimaryCropIcon(c, isAll ? null : scope);
         return `<tr onclick="openCustomerHistory('${c.id}')" class="${i % 2 === 0 ? 'excel-row-green' : 'excel-row-brown'} cursor-pointer hover:brightness-95 transition border-b border-slate-200">
-          <td class="px-2.5 py-2.5 font-extrabold text-slate-900 min-w-[130px]">
-            <div class="leading-tight break-words">${escapeHtml(displayText(c.name))}</div>
-            ${c.phone ? `<div class="text-[11px] font-bold text-slate-500 mt-0.5">📞 ${escapeHtml(bn ? toBnNum(c.phone) : c.phone)}</div>` : ''}
-            ${lands ? `<div class="text-[11px] font-semibold text-slate-500 mt-0.5 break-words">🌱 ${escapeHtml(lands)} (${fmtNum(scopedEnt.length)})</div>` : ''}
+          <td class="px-1 py-2 font-extrabold text-slate-900 max-w-[126px]">
+            <div class="inline-flex items-center gap-1 min-w-0 max-w-full text-[11px] sm:text-xs leading-tight"><span class="text-xs leading-none shrink-0">${cropIcon}</span><span class="truncate">${escapeHtml(displayText(c.name))}</span><span class="text-[9.5px] font-bold text-slate-500 shrink-0">(${fmtNum(scopedEnt.length)})</span></div>
           </td>
-          <td class="px-2 py-2.5 text-right font-bold whitespace-nowrap">${fmtMoney(t.netTotal)}</td>
-          <td class="px-2 py-2.5 text-right font-bold text-emerald-700 whitespace-nowrap">${fmtMoney(t.totalPaid)}</td>
-          <td class="px-2 py-2.5 text-right font-extrabold ${t.due > 0 ? 'text-rose-700' : 'text-emerald-700'} whitespace-nowrap">${fmtMoney(t.due)}</td>
-          <td class="px-2 py-2.5 text-center whitespace-nowrap" onclick="event.stopPropagation()">
-            <div class="flex flex-col items-center gap-1">
-              ${statusBadge(t.status)}
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="openCustomerHistory('${c.id}')" class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-xs font-extrabold">📜</button>
-                ${t.grossTotal > 0 ? `<button type="button" onclick="openBillPreview('${c.id}')" class="px-1.5 py-0.5 rounded bg-blue-600 text-white text-xs font-extrabold">🧾</button>` : ''}
-              </div>
+          <td class="px-1 py-2 text-right font-bold text-[10.5px] sm:text-xs whitespace-nowrap tabular-nums">${fmtMoney(t.netTotal)}</td>
+          <td class="px-1 py-2 text-right font-bold text-emerald-700 text-[10.5px] sm:text-xs whitespace-nowrap tabular-nums">${fmtMoney(t.totalPaid)}</td>
+          <td class="px-1 py-2 text-right font-extrabold ${t.due > 0 ? 'text-rose-700' : 'text-emerald-700'} text-[10.5px] sm:text-xs whitespace-nowrap tabular-nums">${fmtMoney(t.due)}</td>
+          <td class="px-1 py-1.5 text-center whitespace-nowrap" onclick="event.stopPropagation()">
+            <div class="inline-flex items-center justify-center gap-0.5">
+              ${compactStatusBadge(t.status)}
+              ${t.grossTotal > 0 ? `<button type="button" onclick="openBillPreview('${c.id}')" title="${bn ? 'বিল' : 'Bill'}" class="min-w-[26px] min-h-[26px] inline-flex items-center justify-center rounded bg-blue-600 text-white text-[10px] font-extrabold">🧾</button>` : ''}
             </div>
           </td>
         </tr>`;
@@ -8846,8 +8875,8 @@
           <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">🔍</span>
         </div>
         <div class="overflow-x-auto flex-1 border border-slate-200 rounded-xl">
-          <table class="w-full text-left border-collapse">
-            <thead class="sticky top-0 z-10"><tr class="bg-slate-100 border-b text-xs font-extrabold text-slate-700"><th class="px-2.5 py-2">${bn ? 'গ্রাহক ও জমি' : 'Customer & Land'}</th><th class="px-2 py-2 text-right">${bn ? 'বিল' : 'Net'}</th><th class="px-2 py-2 text-right">${bn ? 'দিয়েছে' : 'Paid'}</th><th class="px-2 py-2 text-right">${bn ? 'বাকি' : 'Due'}</th><th class="px-2 py-2 text-center">${bn ? 'স্ট্যাটাস' : 'Status'}</th></tr></thead>
+          <table class="w-full text-left border-collapse table-auto">
+            <thead class="sticky top-0 z-10"><tr class="bg-slate-100 border-b text-[10px] sm:text-xs font-extrabold text-slate-700"><th class="px-1 py-2">${bn ? 'গ্রাহক' : 'Customer'}</th><th class="px-1 py-2 text-right whitespace-nowrap">${bn ? 'বিল' : 'Net'}</th><th class="px-1 py-2 text-right whitespace-nowrap">${bn ? 'দিয়েছে' : 'Paid'}</th><th class="px-1 py-2 text-right whitespace-nowrap">${bn ? 'বাকি' : 'Due'}</th><th class="px-1 py-2 text-center whitespace-nowrap">${bn ? 'স্ট্যা.' : 'St.'}</th></tr></thead>
             <tbody id="status-popup-tbody"></tbody>
           </table>
         </div>
@@ -8900,26 +8929,18 @@
       tbody.innerHTML = slice.length ? slice.map((c, i) => {
         const t = calcCustomerTotals(c, scope);
         const scopedEnt = isAll ? (c.entries || []) : (c.entries || []).filter(e => entryMatchesScope(e, scope));
-        const lands = scopedEnt.map(e => displayText(e.landName || '-')).filter(Boolean).slice(0, 3).join(', ');
-        const showRowTime = (statusKey === 'paid' || statusKey === 'partial') && (toSafeNumber(t.totalUnits?.plowingMin, 0) + toSafeNumber(t.totalUnits?.irrMin, 0) > 0 || toSafeNumber(t.totalUnits?.bigha, 0) > 0);
+        const cropIcon = getCustomerPrimaryCropIcon(c, isAll ? null : scope);
         return `<tr onclick="openCustomerHistory('${c.id}')" class="${i % 2 === 0 ? 'excel-row-green' : 'excel-row-brown'} cursor-pointer hover:brightness-95 transition border-b border-slate-200">
-          <td class="px-2.5 py-2.5 font-extrabold text-slate-900 min-w-[130px]">
-            <div class="leading-tight break-words">${escapeHtml(displayText(c.name))}</div>
-            ${c.phone ? `<div class="text-[11px] font-bold text-slate-500 mt-0.5">📞 ${escapeHtml(bn ? toBnNum(c.phone) : c.phone)}</div>` : ''}
-            ${lands ? `<div class="text-[11px] font-semibold text-slate-500 mt-0.5 break-words">🌱 ${escapeHtml(lands)} (${fmtNum(scopedEnt.length)})</div>` : ''}
-            ${showRowTime ? `<div class="text-[10.5px] font-extrabold text-indigo-700 mt-0.5">${bn ? 'ফাইনাল টাইম:' : 'Time:'} ${formatHomeMinutesSummary(t.totalUnits, bn)}</div>` : ''}
-            ${t.advance > 0 ? `<div class="text-[10px] font-extrabold text-emerald-700 mt-0.5">💰 ${bn ? 'অগ্রিম:' : 'Adv:'} ${fmtMoney(t.advance)}</div>` : ''}
+          <td class="px-1 py-2 font-extrabold text-slate-900 max-w-[126px]">
+            <div class="inline-flex items-center gap-1 min-w-0 max-w-full text-[11px] sm:text-xs leading-tight"><span class="text-xs leading-none shrink-0">${cropIcon}</span><span class="truncate">${escapeHtml(displayText(c.name))}</span><span class="text-[9.5px] font-bold text-slate-500 shrink-0">(${fmtNum(scopedEnt.length)})</span></div>
           </td>
-          <td class="px-2 py-2.5 text-right font-bold whitespace-nowrap">${fmtMoney(t.netTotal)}</td>
-          <td class="px-2 py-2.5 text-right font-bold text-emerald-700 whitespace-nowrap">${fmtMoney(t.totalPaid)}</td>
-          <td class="px-2 py-2.5 text-right font-extrabold ${t.due > 0 ? 'text-rose-700' : 'text-emerald-700'} whitespace-nowrap">${fmtMoney(t.due)}</td>
-          <td class="px-2 py-2.5 text-center whitespace-nowrap" onclick="event.stopPropagation()">
-            <div class="flex flex-col items-center gap-1">
-              ${statusBadge(t.status)}
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="openCustomerHistory('${c.id}')" class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-xs font-extrabold" title="${bn ? 'হিস্ট্রি' : 'History'}">📜</button>
-                ${t.grossTotal > 0 ? `<button type="button" onclick="openBillPreview('${c.id}')" class="px-1.5 py-0.5 rounded bg-blue-600 text-white text-xs font-extrabold" title="${bn ? 'বিল' : 'Bill'}">🧾</button>` : ''}
-              </div>
+          <td class="px-1 py-2 text-right font-bold text-[10.5px] sm:text-xs whitespace-nowrap tabular-nums">${fmtMoney(t.netTotal)}</td>
+          <td class="px-1 py-2 text-right font-bold text-emerald-700 text-[10.5px] sm:text-xs whitespace-nowrap tabular-nums">${fmtMoney(t.totalPaid)}</td>
+          <td class="px-1 py-2 text-right font-extrabold ${t.due > 0 ? 'text-rose-700' : 'text-emerald-700'} text-[10.5px] sm:text-xs whitespace-nowrap tabular-nums">${fmtMoney(t.due)}</td>
+          <td class="px-1 py-1.5 text-center whitespace-nowrap" onclick="event.stopPropagation()">
+            <div class="inline-flex items-center justify-center gap-0.5">
+              ${compactStatusBadge(t.status)}
+              ${t.grossTotal > 0 ? `<button type="button" onclick="openBillPreview('${c.id}')" class="min-w-[26px] min-h-[26px] inline-flex items-center justify-center rounded bg-blue-600 text-white text-[10px] font-extrabold" title="${bn ? 'বিল' : 'Bill'}">🧾</button>` : ''}
             </div>
           </td>
         </tr>`;
@@ -9370,10 +9391,9 @@
             </div>
           </div>
         </div>
-        <div class="agro-sticky-footer max-w-md w-full mx-auto grid grid-cols-3 gap-1.5">
-          <button type="button" onclick="submitIrrigationEntry('draft', '${escapeHtml(prefillCid)}')" class="py-2 px-1.5 rounded-xl btn-3d btn-green text-white font-extrabold text-[11px] min-h-[44px] whitespace-nowrap">💾 ${bn ? 'ড্রাফট সেভ' : 'Save Draft'}</button>
-          <button type="button" onclick="submitIrrigationEntry('calc', '${escapeHtml(prefillCid)}')" class="py-2 px-1.5 rounded-xl btn-3d btn-blue text-white font-extrabold text-[11px] min-h-[44px] whitespace-nowrap">🧮 ${bn ? 'হিসাব করুন' : 'Calculate'}</button>
-          <button type="button" onclick="openEntryQuickHistoryFromModal('irrigation')" class="py-2 px-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-[11px] min-h-[44px] whitespace-nowrap shadow">📜 ${bn ? 'হিস্ট্রি' : 'History'}</button>
+        <div class="agro-sticky-footer max-w-md w-full mx-auto grid grid-cols-2 gap-2">
+          <button type="button" onclick="submitIrrigationEntry('draft', '${escapeHtml(prefillCid)}')" class="py-2.5 px-2 rounded-xl btn-3d btn-green text-white font-extrabold text-xs min-h-[48px] leading-tight text-center">💾 ${bn ? 'ড্রাফট সেভ' : 'Save Draft'}</button>
+          <button type="button" onclick="openEntryQuickHistoryFromModal('irrigation')" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs min-h-[48px] leading-tight text-center shadow">📜 ${bn ? 'হিস্ট্রি' : 'History'}</button>
         </div>
       `, 'max-w-full', true);
       setIrrigationBillingMode(defaultUnit);
@@ -11761,22 +11781,18 @@
       }
 
       listEl.innerHTML = rows.length ? rows.map(({ c, t }, idx) => {
-        const badgeMini = t.due === 0
-          ? `<span class="inline-block px-1 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[8.5px] font-extrabold">Paid</span>`
-          : (t.totalPaid > 0
-            ? `<span class="inline-block px-1 py-0.5 rounded bg-amber-100 text-amber-800 text-[8.5px] font-extrabold">Partial</span>`
-            : `<span class="inline-block px-1 py-0.5 rounded bg-rose-100 text-rose-700 text-[8.5px] font-extrabold">Due</span>`);
-        return `<tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} border-b border-slate-200 text-[11px]">
-          <td class="px-1.5 py-2 min-w-[88px] max-w-[140px]">
-            <button type="button" onclick="openCustomerHistoryFromBillHub('${c.id}', '${escapeHtml(scopeKey)}')" class="text-left font-extrabold text-blue-900 hover:underline leading-tight block min-h-[28px] break-words">${escapeHtml(displayText(c.name))}</button>
-            <div class="flex flex-wrap items-center gap-1 mt-0.5">${badgeMini}${t.discount > 0 ? `<span class="text-[8.5px] font-bold text-amber-700">${bn ? 'ছাড়' : 'D'}: ${fmtMoney(t.discount)}</span>` : ''}</div>
+        const scopedEnt = !scopeObj ? (c.entries || []) : (c.entries || []).filter(e => entryMatchesScope(e, scopeObj));
+        const cropIcon = getCustomerPrimaryCropIcon(c, scopeObj);
+        return `<tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} border-b border-slate-200 text-[10.5px] sm:text-[11px]">
+          <td class="px-1 py-2 max-w-[120px]">
+            <button type="button" onclick="openCustomerHistoryFromBillHub('${c.id}', '${escapeHtml(scopeKey)}')" class="inline-flex items-center gap-1 min-w-0 max-w-full text-left font-extrabold text-blue-900 hover:underline leading-tight"><span class="text-xs leading-none shrink-0">${cropIcon}</span><span class="truncate">${escapeHtml(displayText(c.name))}</span><span class="text-[9.5px] font-bold text-slate-500 shrink-0">(${fmtNum(scopedEnt.length)})</span></button>
           </td>
           <td class="px-1 py-2 text-right font-bold text-slate-800 whitespace-nowrap tabular-nums">${fmtMoney(t.currentGross)}</td>
           <td class="px-1 py-2 text-right font-extrabold text-emerald-700 whitespace-nowrap tabular-nums">${fmtMoney(t.totalPaid)}</td>
           <td class="px-1 py-2 text-right font-bold ${t.openingTotal > 0 ? 'text-amber-800' : 'text-slate-300'} whitespace-nowrap tabular-nums">${fmtMoney(t.openingTotal)}</td>
           <td class="px-1 py-2 text-right font-extrabold ${t.due > 0 ? 'text-rose-700' : 'text-emerald-700'} whitespace-nowrap tabular-nums">${t.due > 0 ? fmtMoney(t.due) : fmtMoney(0)}</td>
-          <td class="px-1 py-1.5 text-center no-print">
-            <button type="button" onclick="openBillPreview('${c.id}', false, '${escapeHtml(scopeKey)}')" title="${bn ? 'বিল খুলুন' : 'Open Bill'}" aria-label="Open Bill" class="min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-sm">🧾</button>
+          <td class="px-0.5 py-1.5 text-center no-print">
+            <button type="button" onclick="openBillPreview('${c.id}', false, '${escapeHtml(scopeKey)}')" title="${bn ? 'বিল খুলুন' : 'Open Bill'}" aria-label="Open Bill" class="min-w-[30px] min-h-[30px] inline-flex items-center justify-center rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs">🧾</button>
           </td>
         </tr>`;
       }).join('') : `<tr><td colspan="6" class="py-8 text-center text-xs font-extrabold text-slate-400">🧾 ${bn ? 'কোনো বাকি বা আংশিক বিল নেই' : 'No unpaid or partial bills found'}</td></tr>`;
@@ -17713,45 +17729,45 @@
       const custPhoneText = c.phone ? `📞 ${bn ? toBnNum(c.phone) : c.phone}` : '';
       const mainSt = statusMeta(billDuePayNow === 0 && billGrandTotal > 0 && !t.hasDraft ? 'paid' : (billTotalPaid > 0 ? 'partial' : t.status));
 
-      const colW = [38, 106, 182, 168, 106];
+      const colW = [36, 106, 182, 170, 106];
       const colX = [PAD];
       for (let i = 0; i < colW.length - 1; i++) colX.push(colX[i] + colW[i]);
 
       const mCanvas = document.createElement('canvas');
       const mCtx = mCanvas.getContext('2d');
-      mCtx.font = `800 18px ${fontFamily}`;
-      const compLines = wrapLines(mCtx, companyText, 230);
+      mCtx.font = `800 19.5px ${fontFamily}`;
+      const compLines = wrapLines(mCtx, companyText, 232);
       const custLines = wrapLines(mCtx, custNameText, 200);
-      mCtx.font = `600 13px ${fontFamily}`;
-      const ownerLines = ownerText ? wrapLines(mCtx, ownerText, 230) : [];
-      mCtx.font = `600 12.5px ${fontFamily}`;
-      const phoneLines = companyPhoneText ? wrapLines(mCtx, companyPhoneText, 230) : [];
+      mCtx.font = `700 14.5px ${fontFamily}`;
+      const ownerLines = ownerText ? wrapLines(mCtx, ownerText, 232) : [];
+      mCtx.font = `700 14px ${fontFamily}`;
+      const phoneLines = companyPhoneText ? wrapLines(mCtx, companyPhoneText, 232) : [];
 
-      const hdrLeftH = Math.max(64, compLines.length * 22 + ownerLines.length * 17 + phoneLines.length * 16);
-      const hdrRightH = custLines.length * 22 + (custPhoneText ? 18 : 0) + 28;
-      const hdrH = Math.max(106, Math.max(hdrLeftH, hdrRightH) + 34);
+      const hdrLeftH = Math.max(66, compLines.length * 24 + ownerLines.length * 18 + phoneLines.length * 17);
+      const hdrRightH = custLines.length * 24 + (custPhoneText ? 19 : 0) + 30;
+      const hdrH = Math.max(110, Math.max(hdrLeftH, hdrRightH) + 34);
 
-      const tblHdrH = 40;
+      const tblHdrH = 42;
       const rowLayouts = entryData.map(row => {
-        mCtx.font = `700 14.5px ${fontFamily}`;
-        const landLines = wrapLines(mCtx, row.land, colW[2] - 18);
-        mCtx.font = `600 13.5px ${fontFamily}`;
-        const calcLines = wrapLines(mCtx, row.calc, colW[3] - 18);
-        const landBlockH = landLines.length * 19 + (row.badge ? 22 : 0);
-        const calcBlockH = calcLines.length * 18;
-        const rh = Math.max(46, Math.max(landBlockH, calcBlockH) + 18);
+        mCtx.font = `800 16.5px ${fontFamily}`;
+        const landLines = wrapLines(mCtx, row.land, colW[2] - 16);
+        mCtx.font = `700 15.5px ${fontFamily}`;
+        const calcLines = wrapLines(mCtx, row.calc, colW[3] - 16);
+        const landBlockH = landLines.length * 20 + (row.badge ? 24 : 0);
+        const calcBlockH = calcLines.length * 20;
+        const rh = Math.max(46, Math.max(landBlockH, calcBlockH) + 14);
         return { landLines, calcLines, rh };
       });
       const tblBodyH = rowLayouts.length ? rowLayouts.reduce((a, r) => a + r.rh, 0) : 52;
       const tblH = tblHdrH + tblBodyH;
 
       const odItemCount = odLedger.items.length;
-      const odBlockH = odItemCount > 0 ? (odItemCount * 34 + 14) : 0;
+      const odBlockH = odItemCount > 0 ? (odItemCount * 35 + 14) : 0;
       const paidItemLines = buildBillPaidItemLines(c, billScopeObj, isAllScope, odLedger, bn);
-      const paidLinesBlockH = paidItemLines.length > 0 ? (paidItemLines.length * 32 + 40) : 28;
+      const paidLinesBlockH = paidItemLines.length > 0 ? (paidItemLines.length * 34 + 40) : 30;
       const advBlockH = billAdvance > 0 ? 58 : 0;
-      const sumH = 216 + odBlockH + paidLinesBlockH + advBlockH;
-      const payH = pays.length > 0 ? (48 + pays.length * 48 + 12) : 0;
+      const sumH = 236 + odBlockH + paidLinesBlockH + advBlockH;
+      const payH = pays.length > 0 ? (50 + pays.length * 52 + 12) : 0;
       const footerH = 28;
       const contentBottomH = PAD + hdrH + 16 + tblH + 16 + sumH + (payH ? 16 + payH : 0) + footerH + PAD;
       const a4MinH = Math.round(W * (768.19 / 538.58));
@@ -17824,44 +17840,44 @@
       ctx.stroke();
 
       const compX = logoX + logoSize + 12;
-      const leftBlockH = compLines.length * 22 + ownerLines.length * 17 + phoneLines.length * 16;
+      const leftBlockH = compLines.length * 24 + ownerLines.length * 18 + phoneLines.length * 17;
       let cy = y + 20 + (hdrH - 24 - leftBlockH) / 2;
       ctx.fillStyle = '#064e3b';
       ctx.textAlign = 'left';
-      ctx.font = `800 18px ${fontFamily}`;
-      compLines.forEach(line => { ctx.fillText(line, compX, cy); cy += 22; });
+      ctx.font = `800 19.5px ${fontFamily}`;
+      compLines.forEach(line => { ctx.fillText(line, compX, cy); cy += 24; });
       if (ownerLines.length) {
         ctx.fillStyle = '#475569';
-        ctx.font = `600 13px ${fontFamily}`;
-        ownerLines.forEach(line => { ctx.fillText(line, compX, cy); cy += 17; });
+        ctx.font = `700 14.5px ${fontFamily}`;
+        ownerLines.forEach(line => { ctx.fillText(line, compX, cy); cy += 18; });
       }
       if (phoneLines.length) {
         ctx.fillStyle = '#64748b';
-        ctx.font = `600 12.5px ${fontFamily}`;
-        phoneLines.forEach(line => { ctx.fillText(line, compX, cy); cy += 16; });
+        ctx.font = `700 14px ${fontFamily}`;
+        phoneLines.forEach(line => { ctx.fillText(line, compX, cy); cy += 17; });
       }
 
       const rightEdge = PAD + CONTENT_W - 14;
       let ry = y + 24;
       ctx.textAlign = 'right';
       ctx.fillStyle = '#0f172a';
-      ctx.font = `800 18px ${fontFamily}`;
-      custLines.forEach(line => { ctx.fillText(line, rightEdge, ry); ry += 22; });
+      ctx.font = `800 19.5px ${fontFamily}`;
+      custLines.forEach(line => { ctx.fillText(line, rightEdge, ry); ry += 24; });
 
-      ctx.font = `800 12px ${fontFamily}`;
-      const stW = Math.max(66, ctx.measureText(mainSt.text).width + 20);
+      ctx.font = `800 13.5px ${fontFamily}`;
+      const stW = Math.max(70, ctx.measureText(mainSt.text).width + 22);
       ctx.fillStyle = mainSt.bg;
-      roundRect(ctx, rightEdge - stW, ry - 9, stW, 22, 11);
+      roundRect(ctx, rightEdge - stW, ry - 10, stW, 24, 12);
       ctx.fill();
       ctx.fillStyle = mainSt.fg;
       ctx.textAlign = 'center';
       ctx.fillText(mainSt.text, rightEdge - stW / 2, ry + 2);
-      ry += 24;
+      ry += 26;
 
       if (custPhoneText) {
         ctx.textAlign = 'right';
         ctx.fillStyle = '#334155';
-        ctx.font = `700 13px ${fontFamily}`;
+        ctx.font = `700 14.5px ${fontFamily}`;
         ctx.fillText(custPhoneText, rightEdge, ry + 2);
       }
 
@@ -17876,12 +17892,12 @@
       ctx.fillRect(PAD, y, CONTENT_W, tblHdrH);
 
       ctx.fillStyle = '#0f172a';
-      ctx.font = `800 14px ${fontFamily}`;
+      ctx.font = `800 15.5px ${fontFamily}`;
       const headers = ['#', bn ? 'তারিখ' : 'Date', bn ? 'জমি' : 'Land', bn ? 'হিসাব' : 'Calc', bn ? 'টাকা' : 'Amount'];
       const aligns = ['left', 'left', 'left', 'right', 'right'];
       headers.forEach((hText, i) => {
         ctx.textAlign = aligns[i];
-        const tx = aligns[i] === 'right' ? colX[i] + colW[i] - 9 : colX[i] + 9;
+        const tx = aligns[i] === 'right' ? colX[i] + colW[i] - 8 : colX[i] + 7;
         ctx.fillText(hText, tx, y + tblHdrH / 2);
       });
 
@@ -17889,7 +17905,7 @@
       if (entryData.length === 0) {
         ctx.fillStyle = '#94a3b8';
         ctx.textAlign = 'center';
-        ctx.font = `700 14px ${fontFamily}`;
+        ctx.font = `700 15.5px ${fontFamily}`;
         ctx.fillText(bn ? 'কোনো এন্ট্রি নেই' : 'No entries', PAD + CONTENT_W / 2, ty + 26);
         ty += 52;
       } else {
@@ -17909,51 +17925,51 @@
           const midY = ty + rh / 2;
           ctx.fillStyle = '#0f172a';
           ctx.textAlign = 'left';
-          ctx.font = `700 14px ${fontFamily}`;
-          ctx.fillText(row.num, colX[0] + 9, midY);
+          ctx.font = `800 16px ${fontFamily}`;
+          ctx.fillText(row.num, colX[0] + 7, midY, colW[0] - 10);
 
-          ctx.font = `600 13.5px ${fontFamily}`;
-          ctx.fillText(row.date, colX[1] + 9, midY);
-
-          const landBlockH = lay.landLines.length * 19 + (row.badge ? 22 : 0);
-          let ly = ty + (rh - landBlockH) / 2 + 9.5;
-          ctx.fillStyle = '#0f172a';
           ctx.font = `700 14.5px ${fontFamily}`;
+          ctx.fillText(row.date, colX[1] + 7, midY, colW[1] - 12);
+
+          const landBlockH = lay.landLines.length * 20 + (row.badge ? 24 : 0);
+          let ly = ty + (rh - landBlockH) / 2 + 10;
+          ctx.fillStyle = '#0f172a';
+          ctx.font = `800 16.5px ${fontFamily}`;
           lay.landLines.forEach((ln) => {
-            ctx.fillText(ln, colX[2] + 9, ly);
-            ly += 19;
+            ctx.fillText(ln, colX[2] + 8, ly, colW[2] - 14);
+            ly += 20;
           });
           if (row.badge) {
-            ctx.font = `800 11px ${fontFamily}`;
-            const bw = Math.min(colW[2] - 18, Math.max(48, ctx.measureText(row.badge.text).width + 14));
-            const bx = colX[2] + 9;
+            ctx.font = `800 12.5px ${fontFamily}`;
+            const bw = Math.min(colW[2] - 16, Math.max(54, ctx.measureText(row.badge.text).width + 16));
+            const bx = colX[2] + 8;
             ctx.fillStyle = row.badge.bg;
-            roundRect(ctx, bx, ly - 5, bw, 18, 9);
+            roundRect(ctx, bx, ly - 5, bw, 20, 10);
             ctx.fill();
             ctx.fillStyle = row.badge.fg;
             ctx.textAlign = 'center';
-            ctx.fillText(row.badge.text, bx + bw / 2, ly + 4.5);
+            ctx.fillText(row.badge.text, bx + bw / 2, ly + 5.5, bw - 8);
             ctx.textAlign = 'left';
           }
 
           ctx.textAlign = 'right';
           ctx.fillStyle = '#334155';
-          ctx.font = `600 13.5px ${fontFamily}`;
-          const calcBlockH = lay.calcLines.length * 18;
-          let cyLine = ty + (rh - calcBlockH) / 2 + 9;
+          ctx.font = `700 15.5px ${fontFamily}`;
+          const calcBlockH = lay.calcLines.length * 20;
+          let cyLine = ty + (rh - calcBlockH) / 2 + 10;
           lay.calcLines.forEach((cln) => {
-            ctx.fillText(cln, colX[3] + colW[3] - 9, cyLine);
-            cyLine += 18;
+            ctx.fillText(cln, colX[3] + colW[3] - 8, cyLine, colW[3] - 14);
+            cyLine += 20;
           });
 
           ctx.fillStyle = row.isPaidRow ? '#94a3b8' : '#0f172a';
-          ctx.font = `800 15px ${fontFamily}`;
-          const amtRight = colX[4] + colW[4] - 9;
-          ctx.fillText(row.amtText, amtRight, midY);
+          ctx.font = `800 17px ${fontFamily}`;
+          const amtRight = colX[4] + colW[4] - 8;
+          ctx.fillText(row.amtText, amtRight, midY, colW[4] - 14);
           if (row.isPaidRow) {
-            const aw = ctx.measureText(row.amtText).width;
+            const aw = Math.min(colW[4] - 14, ctx.measureText(row.amtText).width);
             ctx.strokeStyle = '#94a3b8';
-            ctx.lineWidth = 1.5;
+            ctx.lineWidth = 1.6;
             ctx.beginPath();
             ctx.moveTo(amtRight - aw, midY);
             ctx.lineTo(amtRight, midY);
@@ -17994,69 +18010,69 @@
       const drawSumRow = (lbl, val, lColor, vColor, vFont) => {
         ctx.textAlign = 'left';
         ctx.fillStyle = lColor;
-        ctx.font = `700 14.5px ${fontFamily}`;
-        ctx.fillText(lbl, sL, sy);
+        ctx.font = `700 16px ${fontFamily}`;
+        ctx.fillText(lbl, sL, sy, CONTENT_W - 150);
         ctx.textAlign = 'right';
         ctx.fillStyle = vColor;
-        ctx.font = vFont || `800 15px ${fontFamily}`;
+        ctx.font = vFont || `800 16.5px ${fontFamily}`;
         ctx.fillText(val, sR, sy);
-        sy += 28;
+        sy += 30;
       };
 
       const curTitleCanvas = formatBillCurrentTitle(billScopeObj, isAllScope, c, bn);
       ctx.fillStyle = '#eef2ff';
       roundRect(ctx, sL - 6, sy - 15, CONTENT_W - 20, 32, 8);
       ctx.fill();
-      drawSumRow(curTitleCanvas, fmtMoney(t.currentGross), '#1e1b4b', '#1e1b4b', `800 16px ${fontFamily}`);
+      drawSumRow(curTitleCanvas, fmtMoney(t.currentGross), '#1e1b4b', '#1e1b4b', `800 17.5px ${fontFamily}`);
       if (odLedger.items.length > 0) {
         ctx.strokeStyle = '#fde68a';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(sL, sy - 10);
-        ctx.lineTo(sR, sy - 10);
+        ctx.moveTo(sL, sy - 11);
+        ctx.lineTo(sR, sy - 11);
         ctx.stroke();
         odLedger.items.forEach(it => {
           const prose = `+ 📌 ${formatOpeningDueProse(it.od, bn)}`;
           const sub = it.paid > 0 ? ` (${bn ? 'বাকি' : 'Rem'} ${fmtMoney(it.remaining)})` : '';
           ctx.fillStyle = '#fffbeb';
-          roundRect(ctx, sL - 6, sy - 14, CONTENT_W - 20, 28, 7);
+          roundRect(ctx, sL - 6, sy - 14, CONTENT_W - 20, 29, 7);
           ctx.fill();
           ctx.textAlign = 'left';
           ctx.fillStyle = '#78350f';
-          ctx.font = `700 13.5px ${fontFamily}`;
-          ctx.fillText(prose, sL + 2, sy);
+          ctx.font = `700 15px ${fontFamily}`;
+          ctx.fillText(prose, sL + 2, sy, CONTENT_W - 170);
           ctx.textAlign = 'right';
-          ctx.font = `800 14px ${fontFamily}`;
+          ctx.font = `800 15.5px ${fontFamily}`;
           ctx.fillText(`${fmtMoney(it.orig)}${sub}`, sR - 2, sy);
-          sy += 34;
+          sy += 35;
         });
         ctx.strokeStyle = '#fde68a';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(sL, sy - 10);
-        ctx.lineTo(sR, sy - 10);
+        ctx.moveTo(sL, sy - 11);
+        ctx.lineTo(sR, sy - 11);
         ctx.stroke();
         sy += 6;
       }
-      drawSumRow(`= ${bn ? 'মোট (চলতি + আগের জের)' : 'Total (Current + Opening)'}`, fmtMoney(billGrandTotal), '#0f172a', '#0f172a', `800 16px ${fontFamily}`);
+      drawSumRow(`= ${bn ? 'মোট (চলতি + আগের জের)' : 'Total (Current + Opening)'}`, fmtMoney(billGrandTotal), '#0f172a', '#0f172a', `800 17.5px ${fontFamily}`);
       if (paidItemLines.length > 0) {
         paidItemLines.forEach(pl => {
           const dPart = pl.date ? ` (${formatDate(pl.date)})` : '';
           const pLbl = `${bn ? `আগে দিয়েছে • ${pl.label}` : `Prev Paid • ${pl.label}`}${dPart}`;
           ctx.fillStyle = '#ecfdf5';
-          roundRect(ctx, sL - 6, sy - 13, CONTENT_W - 20, 26, 7);
+          roundRect(ctx, sL - 6, sy - 14, CONTENT_W - 20, 28, 7);
           ctx.fill();
           ctx.textAlign = 'left';
           ctx.fillStyle = '#065f46';
-          ctx.font = `700 13px ${fontFamily}`;
-          ctx.fillText(pLbl, sL + 2, sy);
+          ctx.font = `700 14.5px ${fontFamily}`;
+          ctx.fillText(pLbl, sL + 2, sy, CONTENT_W - 150);
           ctx.textAlign = 'right';
-          ctx.font = `800 14px ${fontFamily}`;
+          ctx.font = `800 15.5px ${fontFamily}`;
           ctx.fillText(fmtMoney(pl.amount), sR - 2, sy);
-          sy += 32;
+          sy += 34;
         });
         sy += 4;
-        drawSumRow(bn ? 'মোট আগে দিয়েছে' : 'Total Previous Paid', fmtMoney(billTotalPaid), '#065f46', '#065f46', `800 15px ${fontFamily}`);
+        drawSumRow(bn ? 'মোট আগে দিয়েছে' : 'Total Previous Paid', fmtMoney(billTotalPaid), '#065f46', '#065f46', `800 16.5px ${fontFamily}`);
       } else {
         drawSumRow(bn ? 'আগে দিয়েছে (Previous Paid)' : 'Previous Paid', fmtMoney(billTotalPaid), '#047857', '#047857');
       }
@@ -18070,7 +18086,7 @@
       ctx.stroke();
       sy += 2;
 
-      drawSumRow(bn ? 'বাকি (Due)' : 'Due', fmtMoney(billDuePayNow), '#1e293b', '#1e293b', `800 15.5px ${fontFamily}`);
+      drawSumRow(bn ? 'বাকি (Due)' : 'Due', fmtMoney(billDuePayNow), '#1e293b', '#1e293b', `800 17px ${fontFamily}`);
 
       const pnH = 48;
       const isDue = billDuePayNow > 0;
@@ -18083,10 +18099,10 @@
 
       ctx.textAlign = 'left';
       ctx.fillStyle = isDue ? '#be123c' : '#047857';
-      ctx.font = `800 16px ${fontFamily}`;
+      ctx.font = `800 17.5px ${fontFamily}`;
       ctx.fillText(bn ? 'এখন দিতে হবে (Pay Now)' : 'Pay Now', sL + 14, sy - 4 + pnH / 2);
       ctx.textAlign = 'right';
-      ctx.font = `800 21px ${fontFamily}`;
+      ctx.font = `800 23px ${fontFamily}`;
       ctx.fillText(fmtMoney(billDuePayNow), sR - 14, sy - 4 + pnH / 2);
       sy += pnH + 10;
 
@@ -18100,16 +18116,16 @@
         ctx.stroke();
         ctx.textAlign = 'left';
         ctx.fillStyle = '#065f46';
-        ctx.font = `800 15.5px ${fontFamily}`;
+        ctx.font = `800 17px ${fontFamily}`;
         ctx.fillText(bn ? '💰 অগ্রিম জমা (Advance Balance)' : '💰 Advance Balance', sL + 14, sy + advH / 2);
         ctx.textAlign = 'right';
-        ctx.font = `800 20px ${fontFamily}`;
+        ctx.font = `800 22px ${fontFamily}`;
         ctx.fillText(fmtMoney(billAdvance), sR - 14, sy + advH / 2);
         sy += advH + 10;
       }
 
       sy += 6;
-      ctx.font = `700 13.5px ${fontFamily}`;
+      ctx.font = `700 15px ${fontFamily}`;
       if (billAdvance > 0) {
         ctx.textAlign = 'left';
         ctx.fillStyle = '#065f46';
@@ -18137,36 +18153,36 @@
 
         ctx.textAlign = 'left';
         ctx.fillStyle = '#334155';
-        ctx.font = `800 15px ${fontFamily}`;
-        ctx.fillText(bn ? 'দেওয়ার ইতিহাস' : 'Payment History', sL, y + 24);
+        ctx.font = `800 16.5px ${fontFamily}`;
+        ctx.fillText(bn ? 'দেওয়ার ইতিহাস' : 'Payment History', sL, y + 25);
 
-        let py = y + 54;
+        let py = y + 56;
         pays.forEach((p, idx) => {
           if (idx > 0) {
             ctx.strokeStyle = '#f1f5f9';
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.moveTo(sL, py - 16);
-            ctx.lineTo(sR, py - 16);
+            ctx.moveTo(sL, py - 17);
+            ctx.lineTo(sR, py - 17);
             ctx.stroke();
           }
           const scAmt = getCanvasBillPayAmt(p);
           const pPurpose = formatPaymentPurposeText(p, c, bn);
           ctx.textAlign = 'left';
           ctx.fillStyle = '#1e293b';
-          ctx.font = `700 13.5px ${fontFamily}`;
+          ctx.font = `700 15px ${fontFamily}`;
           const pLabel = `${formatDate(p.date)}${p.time ? ' (' + p.time + ')' : ''}`;
-          ctx.fillText(pLabel, sL, py - 3);
+          ctx.fillText(pLabel, sL, py - 4, CONTENT_W - 140);
           if (pPurpose) {
             ctx.fillStyle = '#4338ca';
-            ctx.font = `600 12.5px ${fontFamily}`;
-            ctx.fillText(pPurpose, sL, py + 15);
+            ctx.font = `700 13.5px ${fontFamily}`;
+            ctx.fillText(pPurpose, sL, py + 17, CONTENT_W - 140);
           }
           ctx.textAlign = 'right';
           ctx.fillStyle = '#047857';
-          ctx.font = `800 15px ${fontFamily}`;
+          ctx.font = `800 17px ${fontFamily}`;
           ctx.fillText(fmtMoney(scAmt), sR, py + 5);
-          py += 48;
+          py += 52;
         });
       }
 
