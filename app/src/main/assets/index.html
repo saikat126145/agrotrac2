@@ -3150,11 +3150,11 @@
       if (!overlay || !el) return;
       setTimeout(() => {
         try {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.scrollIntoView({ behavior: 'auto', block: 'center' });
         } catch {
           try { overlay.scrollTop = Math.max(0, el.offsetTop - 90); } catch {}
         }
-      }, 180);
+      }, 120);
     }
 
     function openWelcomeLoginFormModal() {
@@ -3221,6 +3221,8 @@
         </div>
       `;
       overlay.style.paddingBottom = 'max(28px, calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + var(--ime-bottom, 0px) + 28px))';
+      const welcomeBg = document.getElementById('welcome-screen');
+      if (welcomeBg) welcomeBg.classList.add('hidden', 'invisible', 'pointer-events-none');
       overlay.classList.remove('hidden');
       overlay.scrollTop = 0;
     }
@@ -3236,6 +3238,8 @@
         overlay.classList.add('hidden');
         overlay.style.paddingBottom = 'max(28px, calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + var(--ime-bottom, 0px) + 28px))';
       }
+      const welcomeBg = document.getElementById('welcome-screen');
+      if (welcomeBg) welcomeBg.classList.remove('hidden', 'invisible', 'pointer-events-none');
     }
 
     function onWelcomePracticeToggle(checked) {
@@ -3354,7 +3358,7 @@
       if (pinInput) { pinInput.value = ''; pinInput.type = 'password'; }
       document.getElementById('welcome-pin-err')?.classList.add('hidden');
       initWelcomeScreen();
-      document.getElementById('welcome-screen')?.classList.remove('hidden');
+      document.getElementById('welcome-screen')?.classList.remove('hidden', 'invisible', 'pointer-events-none');
       _silentLogoutTimer = setTimeout(() => {
         _silentLogoutTimer = null;
         _silentLogoutInProgress = false;
@@ -3439,10 +3443,12 @@
         if (!wlCard || !wlCard.innerHTML.trim()) {
           openWelcomeLoginFormModal();
         }
-      }
-      const welcome = document.getElementById('welcome-screen');
-      if (welcome && !welcome.classList.contains('hidden')) {
-        initWelcomeScreen();
+        document.getElementById('welcome-screen')?.classList.add('hidden', 'invisible', 'pointer-events-none');
+      } else {
+        const welcome = document.getElementById('welcome-screen');
+        if (welcome && !welcome.classList.contains('hidden')) {
+          initWelcomeScreen();
+        }
       }
       if (!isPracticeMode && driveUserEmail && isNativeAndroidAuthAvailable()) {
         let meta = {};
@@ -7403,7 +7409,7 @@
       }
 
       const entry = {
-        id: 'e_' + Date.now(),
+        id: 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         date,
         landName: landName || '',
         service: 'plowing',
@@ -7414,7 +7420,7 @@
         rate: 0,
         isDraft: true
       };
-      const payload = { id: 'c_' + Date.now(), name, phone: resolvedPhone, settlementDiscount: 0, openingDues: [], entries: [entry], payments: [] };
+      const payload = { id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), name, phone: resolvedPhone, settlementDiscount: 0, openingDues: [], entries: [entry], payments: [] };
 
       if (!canEnterLedgerData()) {
         pendingNewEntryPayload = payload;
@@ -7484,11 +7490,11 @@
       const safeDate = String(d.date || '').trim();
       if (!isValidIsoDate(safeDate)) { showToast(bn ? '⚠️ আগে সঠিক তারিখ বাছাই করুন!' : '⚠️ Please select a valid date!'); restoreNewEntryFormWithData(d); return; }
       const entry = {
-        id: 'e_' + Date.now(),
+        id: 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         date: safeDate,
         landName: normalizeTextForSave(d.landName),
         service: 'plowing',
-        crop: d.crop || (activeCropFilter && activeCropFilter !== 'all' ? activeCropFilter : 'potato'),
+        crop: d.crop || getActiveRoomCrop('plowing'),
         billingUnit: 'minute',
         driverMin: toSafeNumber(d.driverMin, 0),
         finalMin: 0,
@@ -8129,9 +8135,12 @@
       const safeDate = String(item.date || '').trim();
       if (!isValidIsoDate(safeDate)) { showToast(bn ? '⚠️ আগে সঠিক তারিখ বাছাই করুন!' : '⚠️ Please select a valid date!'); openScanReviewModal(tabIdx); return; }
       const entry = {
-        id: 'e_' + Date.now(),
+        id: 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         date: safeDate,
         landName: normalizeTextForSave(item.landName),
+        service: 'plowing',
+        crop: getActiveRoomCrop('plowing'),
+        billingUnit: 'minute',
         driverMin: toSafeNumber(item.driverMin, 0),
         finalMin: 0,
         rate: fixedRateVal,
@@ -8186,15 +8195,18 @@
       }
 
       const entry = {
-        id: 'e_' + Date.now(),
+        id: 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         date,
         landName: landName || '',
+        service: 'plowing',
+        crop: getActiveRoomCrop('plowing'),
+        billingUnit: 'minute',
         driverMin,
         finalMin: 0,
         rate: 0,
         isDraft: true
       };
-      const payload = { id: 'c_' + Date.now(), name, phone: item.phone || '', settlementDiscount: 0, entries: [entry], payments: [] };
+      const payload = { id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), name, phone: item.phone || '', settlementDiscount: 0, openingDues: [], entries: [entry], payments: [] };
 
       if (!canEnterLedgerData()) {
         pendingNewEntryPayload = payload;
@@ -8235,6 +8247,7 @@
     /* ================= পুরোনো এন্ট্রি (Exist Entry) ================= */
     function openExistEntryModal(preselectCid = '') {
       if (!requireYearLocked()) return;
+      if (activeAppMode === 'irrigation') { openIrrigationEntryModal(preselectCid); return; }
       navPush('exist_entry_' + preselectCid, () => openExistEntryModal(preselectCid));
       const bn = state.lang === 'bn';
       const activeCustomers = state.customers.filter(c => calcCustomerTotals(c).status !== 'paid');
@@ -8366,6 +8379,11 @@
     }
     function submitExistEntry(goToCalc = false) {
       if (!requireYearLocked()) return;
+      if (activeAppMode === 'irrigation') {
+        const cid = document.getElementById('ee-cid')?.value || '';
+        openIrrigationEntryModal(cid);
+        return;
+      }
       const bn = state.lang === 'bn';
       const cid = document.getElementById('ee-cid')?.value;
       if (!cid) { showToast(bn ? 'আগে গ্রাহক বাছুন!' : 'Select a customer first!'); return; }
@@ -8379,7 +8397,7 @@
 
       const fixedRateVal = (c.isRateFixed && toSafeNumber(c.fixedRate, 0) > 0) ? toSafeNumber(c.fixedRate, 0) : 0;
       const entry = {
-        id: 'e_' + Date.now(),
+        id: 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         date,
         landName: landName || '',
         service: 'plowing',
@@ -8409,7 +8427,9 @@
         openLocalFolderSaveAsPrompt(true, true);
         return;
       }
+      if (!Array.isArray(c.entries)) c.entries = [];
       c.entries.push(entry);
+      c.entries.sort(compareByDateDesc);
       saveState();
       renderHome();
       if (goToCalc) {
@@ -8437,7 +8457,9 @@
       }
       const c = state.customers.find(x => x.id === cid);
       if (c) {
+        if (!Array.isArray(c.entries)) c.entries = [];
         c.entries.push(entry);
+        c.entries.sort(compareByDateDesc);
         saveState();
         renderHome();
       }
@@ -8675,6 +8697,10 @@
       if (!requireYearLocked()) return;
       const c = state.customers.find(x => x.id === cid);
       if (!c) return;
+      if (activeAppMode === 'irrigation') {
+        openIrrigationEntryModal(cid);
+        return;
+      }
       const bn = state.lang === 'bn';
       const t = calcCustomerTotals(c);
       if (shouldWarnBeforeAddingEntry(c)) {
@@ -9109,8 +9135,8 @@
       if (!c) return;
       const bn = state.lang === 'bn';
       const t = calcCustomerTotals(c);
-      if (t.grossTotal <= 0) {
-        showToast(bn ? 'ড্রাফট বিলে ছাড় দেওয়া যাবে না! আগে হিসাব করুন।' : 'Cannot set discount on a Draft bill! Calculate first.');
+      if (t.currentGross <= 0) {
+        showToast(bn ? 'চলতি বিলের এন্ট্রি ছাড়া (ড্রাফট বা শুধু আগের জেরে) ছাড় দেওয়া যাবে না!' : 'Cannot set discount without a calculated current bill!');
         return;
       }
       navPush('edit_discount_' + cid, () => openEditDiscountModal(cid));
@@ -9310,7 +9336,6 @@
       const bn = state.lang === 'bn';
       const preCust = prefillCid ? (state.customers || []).find(x => x.id === prefillCid) : null;
       const defaultCrop = getActiveRoomCrop('irrigation');
-      const defaultUnit = getCropMeta(defaultCrop).defaultIrrUnit || 'bigha';
       const shortCropLblHtml = getShortServiceCropLabelHtml('irrigation', defaultCrop, bn, 'text-lg leading-none');
       const preCustPhone = preCust ? (preCust.phone || findCustomerPhoneEverywhere(preCust.id) || findCustomerPhoneEverywhere(preCust.name)) : '';
       openModal(`
@@ -9321,8 +9346,9 @@
           </div>
           <button type="button" onclick="navBack()" aria-label="Close" class="icon-action-btn text-slate-400 hover:text-slate-700 font-bold text-lg shrink-0">✕</button>
         </div>
-        <div class="space-y-2.5 text-xs max-w-md w-full mx-auto pb-4">
+        <div class="space-y-3 text-xs max-w-md w-full mx-auto pb-4">
           <input id="ir-crop" type="hidden" value="${escapeHtml(defaultCrop)}" />
+          <input id="ir-cid" type="hidden" value="${escapeHtml(prefillCid)}" />
           <div class="flex items-center justify-between gap-2">
             <label class="font-bold text-slate-700">${bn ? 'তারিখ' : 'Date'} <span class="text-rose-600">*</span></label>
             ${renderCompactPayDateChip('ir-date', '', '', 'px-2.5 py-1.5 min-h-[44px] rounded-xl border-2 text-xs font-extrabold inline-flex items-center justify-center gap-1 whitespace-nowrap active:scale-95 transition shrink-0')}
@@ -9330,73 +9356,27 @@
           <div class="relative">
             <label class="font-bold text-slate-700">${bn ? 'গ্রাহকের নাম' : 'Customer Name'} <span class="text-rose-600">*</span></label>
             <input id="ir-name" type="text" autocomplete="off" value="${escapeHtml(displayText(preCust?.name || ''))}"
-              onfocus="updateIrrigationNameSuggestions(this.value)"
-              oninput="updateIrrigationNameSuggestions(this.value)"
+              onfocus="scheduleIrrigationNameSuggestions(this.value)"
+              oninput="document.getElementById('ir-cid').value=''; scheduleIrrigationNameSuggestions(this.value)"
               onblur="autoConvertInputToBangla(this); autoFillIrrigationPhoneFromName(this.value); setTimeout(() => { const b=document.getElementById('ir-name-suggest'); if(b) b.classList.add('hidden'); }, 180);"
               placeholder="${bn ? 'আগের বা নতুন গ্রাহকের নাম' : 'Existing or new customer'}"
-              class="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
-            <div id="ir-name-suggest" class="hidden mt-1 rounded-xl border border-sky-200 bg-white shadow-lg divide-y divide-slate-100 max-h-40 overflow-y-auto"></div>
+              class="w-full mt-0.5 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
+            <div id="ir-name-suggest" class="hidden mt-1 rounded-xl border border-sky-200 bg-white shadow-lg divide-y divide-slate-100 max-h-44 overflow-y-auto"></div>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="font-bold text-slate-700">${bn ? 'মোবাইল (ঐচ্ছিক)' : 'Mobile (Opt)'}</label>
-              <input id="ir-phone" type="tel" maxlength="10" inputmode="numeric" value="${escapeHtml(preCustPhone)}" placeholder="10 digit" class="w-full mt-0.5 px-2.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
-            </div>
-            <div>
-              <label class="font-bold text-slate-700">${bn ? 'জমির নাম (ঐচ্ছিক)' : 'Land (Opt)'}</label>
-              <input id="ir-land" type="text" onblur="autoConvertInputToBangla(this)" placeholder="${bn ? 'যেমন: বড় মাঠ' : 'e.g. East field'}" class="w-full mt-0.5 px-2.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold" />
-            </div>
+          <div>
+            <label class="font-bold text-slate-700">${bn ? 'মোবাইল নম্বর (ঐচ্ছিক, ঠিক ১০ সংখ্যা)' : 'Mobile No (Optional, 10 digits)'}</label>
+            <input id="ir-phone" type="tel" maxlength="10" inputmode="numeric" value="${escapeHtml(preCustPhone)}" placeholder="10 digit mobile" class="w-full mt-0.5 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
           </div>
-          <div class="p-2 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-extrabold text-sky-900">${bn ? 'হিসাবের ধরন' : 'Billing Mode'}</span>
-              <div class="inline-flex rounded-lg border border-sky-300 overflow-hidden bg-white">
-                <button id="ir-mode-bigha" type="button" onclick="setIrrigationBillingMode('bigha')" class="px-2.5 py-1 text-[11px] font-extrabold min-h-[34px]">${bn ? 'বিঘা চুক্তি' : 'Bigha'}</button>
-                <button id="ir-mode-hour" type="button" onclick="setIrrigationBillingMode('hour')" class="px-2.5 py-1 text-[11px] font-extrabold min-h-[34px]">${bn ? 'ঘণ্টা হিসাব' : 'Hourly'}</button>
-              </div>
-              <input id="ir-unit" type="hidden" value="${defaultUnit}" />
-            </div>
-            <div id="ir-bigha-fields" class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="font-bold text-slate-700">${bn ? 'বিঘা' : 'Bigha'}</label>
-                <input id="ir-bigha" type="number" min="0" step="any" oninput="updateIrrigationLiveTotal()" placeholder="0" class="w-full mt-0.5 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-extrabold" />
-              </div>
-              <div>
-                <label class="font-bold text-slate-700">${bn ? 'কাঠা (২০=১ বিঘা)' : 'Katha (20=1B)'}</label>
-                <input id="ir-katha" type="number" min="0" step="any" oninput="updateIrrigationLiveTotal()" placeholder="0 / 3.5" class="w-full mt-0.5 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-extrabold" />
-              </div>
-              <div id="ir-bigha-preview" class="col-span-2 hidden text-[10.5px] font-bold text-sky-800 bg-white/80 px-2 py-1 rounded-lg border border-sky-200"></div>
-              <div class="col-span-2">
-                <label class="font-bold text-slate-700">${bn ? 'দর (₹/বিঘা)' : 'Rate (₹/Bigha)'} <span class="text-rose-600">*</span></label>
-                <input id="ir-bigha-rate" type="number" min="0" step="any" oninput="updateIrrigationLiveTotal()" placeholder="3000" class="w-full mt-0.5 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-extrabold" />
-              </div>
-              <div class="col-span-2">
-                <label class="font-bold text-slate-600">${bn ? 'পাম্প ঘণ্টা নোট (ঐচ্ছিক, দামে প্রভাব ফেলবে না)' : 'Pump Hours Note (Optional)'}</label>
-                <input id="ir-pump-note" type="text" placeholder="${bn ? 'যেমন: ৫ ঘণ্টা ৩০ মি.' : 'e.g. 5h 30m'}" class="w-full mt-0.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold" />
-              </div>
-            </div>
-            <div id="ir-hour-fields" class="hidden grid grid-cols-3 gap-2">
-              <div>
-                <label class="font-bold text-slate-700">${bn ? 'ঘণ্টা' : 'Hours'}</label>
-                <input id="ir-hrs" type="number" min="0" step="1" oninput="updateIrrigationLiveTotal()" placeholder="0" class="w-full mt-0.5 px-2 py-2 rounded-xl border border-slate-300 bg-white text-sm font-extrabold" />
-              </div>
-              <div>
-                <label class="font-bold text-slate-700">${bn ? 'মিনিট' : 'Min'}</label>
-                <input id="ir-mins" type="number" min="0" max="59" step="1" oninput="updateIrrigationLiveTotal()" placeholder="0" class="w-full mt-0.5 px-2 py-2 rounded-xl border border-slate-300 bg-white text-sm font-extrabold" />
-              </div>
-              <div>
-                <label class="font-bold text-slate-700">${bn ? 'দর (₹/ঘ)' : 'Rate (₹/h)'}</label>
-                <input id="ir-hour-rate" type="number" min="0" step="any" oninput="updateIrrigationLiveTotal()" placeholder="100" class="w-full mt-0.5 px-2 py-2 rounded-xl border border-slate-300 bg-white text-sm font-extrabold" />
-              </div>
-            </div>
+          <div>
+            <label class="font-bold text-slate-700">${bn ? 'জমির নাম (ঐচ্ছিক)' : 'Land Name (Optional)'}</label>
+            <input id="ir-land" type="text" onblur="autoConvertInputToBangla(this)" placeholder="${bn ? 'যেমন: বড় মাঠ' : 'e.g. East field'}" class="w-full mt-0.5 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold" />
           </div>
         </div>
         <div class="agro-sticky-footer max-w-md w-full mx-auto grid grid-cols-2 gap-2">
-          <button type="button" onclick="submitIrrigationEntry('draft', '${escapeHtml(prefillCid)}')" class="py-2.5 px-2 rounded-xl btn-3d btn-green text-white font-extrabold text-xs min-h-[48px] leading-tight text-center">💾 ${bn ? 'ড্রাফট সেভ' : 'Save Draft'}</button>
+          <button type="button" onclick="submitIrrigationEntry('draft', document.getElementById('ir-cid')?.value || '${escapeHtml(prefillCid)}')" class="py-2.5 px-2 rounded-xl btn-3d btn-green text-white font-extrabold text-xs min-h-[48px] leading-tight text-center">💾 ${bn ? 'ড্রাফট সেভ' : 'Save Draft'}</button>
           <button type="button" onclick="openEntryQuickHistoryFromModal('irrigation')" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs min-h-[48px] leading-tight text-center shadow">📜 ${bn ? 'হিস্ট্রি' : 'History'}</button>
         </div>
       `, 'max-w-full', true);
-      setIrrigationBillingMode(defaultUnit);
     }
 
     function setIrrigationBillingMode(mode) {
@@ -9441,22 +9421,47 @@
       if (known) phEl.value = known;
     }
 
+    let _irrSuggestTimer = null;
+    function scheduleIrrigationNameSuggestions(rawVal) {
+      if (_irrSuggestTimer) clearTimeout(_irrSuggestTimer);
+      _irrSuggestTimer = setTimeout(() => updateIrrigationNameSuggestions(rawVal), 75);
+    }
+
+    function pickIrrigationCustomerSuggestion(cid) {
+      const c = (state.customers || []).find(x => x.id === cid);
+      if (!c) return;
+      const nmEl = document.getElementById('ir-name');
+      const cidEl = document.getElementById('ir-cid');
+      const phEl = document.getElementById('ir-phone');
+      const box = document.getElementById('ir-name-suggest');
+      if (nmEl) nmEl.value = displayText(c.name || '');
+      if (cidEl) cidEl.value = c.id;
+      const knownPh = c.phone || findCustomerPhoneEverywhere(c.id) || findCustomerPhoneEverywhere(c.name);
+      if (phEl && knownPh) phEl.value = knownPh;
+      if (box) box.classList.add('hidden');
+    }
+
     function updateIrrigationNameSuggestions(rawVal) {
       const box = document.getElementById('ir-name-suggest');
       if (!box) return;
       const q = String(rawVal || '').trim();
       if (!q) { box.classList.add('hidden'); box.innerHTML = ''; return; }
       const bn = state.lang === 'bn';
-      const matches = (state.customers || []).filter(c => matchesCustomerSearch(c, q)).slice(0, 8);
+      const list = state.customers || [];
+      const matches = [];
+      for (let i = 0; i < list.length && matches.length < 6; i++) {
+        if (matchesCustomerSearch(list[i], q)) matches.push(list[i]);
+      }
       if (!matches.length) {
         box.innerHTML = `<div class="px-3 py-2 text-[11px] font-bold text-sky-700 bg-sky-50/70 text-center">${bn ? '✓ নতুন গ্রাহক তৈরি হবে' : '✓ Will create new customer'}</div>`;
         box.classList.remove('hidden');
         return;
       }
+      const irrScope = makeBucketKey('irrigation', getActiveRoomCrop('irrigation'));
       box.innerHTML = matches.map(c => {
-        const knownPh = c.phone || findCustomerPhoneEverywhere(c.id) || findCustomerPhoneEverywhere(c.name);
-        const stMeta = formatCustomerNameStatusBracket(c, bn);
-        return `<button type="button" onmousedown="event.preventDefault();" onclick="document.getElementById('ir-name').value='${escapeHtml(displayText(c.name)).replace(/'/g, "\\'")}'; ${knownPh ? `document.getElementById('ir-phone').value='${escapeHtml(knownPh)}';` : ''} document.getElementById('ir-name-suggest').classList.add('hidden');" class="w-full px-3 py-1.5 text-left hover:bg-sky-50 flex items-center justify-between gap-2 text-xs min-h-[38px]">
+        const knownPh = c.phone || '';
+        const stMeta = formatCustomerNameStatusBracket(c, bn, irrScope);
+        return `<button type="button" onmousedown="event.preventDefault();" onclick="pickIrrigationCustomerSuggestion('${escapeHtml(c.id)}')" class="w-full px-3 py-1.5 text-left hover:bg-sky-50 flex items-center justify-between gap-2 text-xs min-h-[40px]">
           <span class="font-bold text-slate-800 truncate">${escapeHtml(displayText(c.name))} <span class="font-extrabold ${stMeta.spanCls}">(${escapeHtml(stMeta.bracket)})</span>${knownPh ? ` <span class="text-[10px] text-slate-400">• ${bn ? toBnNum(knownPh) : knownPh}</span>` : ''}</span>
           <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${stMeta.pillCls} shrink-0">${stMeta.t.advance > 0 ? `${bn ? 'অগ্রিম' : 'Adv'} ${fmtMoney(stMeta.t.advance)}` : (stMeta.t.due > 0 ? fmtMoney(stMeta.t.due) : stMeta.bracket)}</span>
         </button>`;
@@ -9464,10 +9469,8 @@
       box.classList.remove('hidden');
     }
 
-    function submitIrrigationEntry(actionMode = 'save', prefillCid = '') {
+    function submitIrrigationEntry(actionMode = 'draft', prefillCid = '') {
       if (!requireYearLocked()) return;
-      const forceDraft = actionMode === 'draft';
-      const goToCalc = actionMode === 'calc';
       const bn = state.lang === 'bn';
       const date = String(document.getElementById('ir-date')?.value || '').trim();
       if (!isValidIsoDate(date)) { showToast(bn ? '⚠️ আগে সঠিক তারিখ বাছাই করুন!' : '⚠️ Please select a valid date!'); return; }
@@ -9475,20 +9478,19 @@
       const name = normalizeTextForSave(document.getElementById('ir-name')?.value || '').trim();
       const phoneRaw = (document.getElementById('ir-phone')?.value || '').trim();
       const landName = normalizeTextForSave(document.getElementById('ir-land')?.value || '').trim();
-      const mode = document.getElementById('ir-unit')?.value === 'hour' ? 'hour' : 'bigha';
 
       if (!name) { showToast(bn ? 'গ্রাহকের নাম লিখুন!' : 'Enter customer name!'); return; }
       const ph = validateMobileOptional(phoneRaw);
       if (!ph.ok) { showToast(bn ? 'মোবাইল নম্বর খালি রাখুন অথবা ঠিক ১০ সংখ্যা দিন!' : 'Mobile must be empty or 10 digits!'); return; }
 
       const resolvedPhone = ph.value || findCustomerPhoneEverywhere(name);
-      let entry = {
+      const entry = {
         id: 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         date,
         landName: landName || '',
         service: 'irrigation',
         crop,
-        billingUnit: mode,
+        billingUnit: 'bigha',
         driverMin: 0,
         finalMin: 0,
         quantity: 0,
@@ -9498,35 +9500,11 @@
         minsPart: 0,
         pumpHoursNote: '',
         rate: 0,
-        isDraft: false
+        isDraft: true
       };
-      if (mode === 'bigha') {
-        const bRaw = Math.max(0, toSafeNumber(document.getElementById('ir-bigha')?.value, 0));
-        const kRaw = Math.max(0, toSafeNumber(document.getElementById('ir-katha')?.value, 0));
-        const totalBigha = computeTotalBighaFromParts(bRaw, kRaw);
-        const r = Math.max(0, toSafeNumber(document.getElementById('ir-bigha-rate')?.value, 0));
-        if (!(totalBigha > 0)) { showToast(bn ? 'বিঘা বা কাঠার পরিমাণ দিন!' : 'Enter valid bigha or katha!'); return; }
-        const sp = splitBighaToParts(totalBigha);
-        entry.quantity = totalBigha;
-        entry.bighaPart = sp.bigha;
-        entry.kathaPart = sp.katha;
-        entry.rate = forceDraft ? 0 : r;
-        entry.pumpHoursNote = String(document.getElementById('ir-pump-note')?.value || '').trim();
-        entry.isDraft = forceDraft || !(r > 0);
-      } else {
-        const h = Math.max(0, Math.floor(toSafeNumber(document.getElementById('ir-hrs')?.value, 0)));
-        const rawM = Math.max(0, Math.floor(toSafeNumber(document.getElementById('ir-mins')?.value, 0)));
-        const r = Math.max(0, toSafeNumber(document.getElementById('ir-hour-rate')?.value, 0));
-        const totMin = h * 60 + rawM;
-        if (!(totMin > 0)) { showToast(bn ? 'পাম্পের ঘণ্টা বা মিনিট দিন!' : 'Enter valid hours or minutes!'); return; }
-        entry.hoursPart = Math.floor(totMin / 60);
-        entry.minsPart = totMin % 60;
-        entry.finalMin = totMin;
-        entry.rate = forceDraft ? 0 : r;
-        entry.isDraft = forceDraft || !(r > 0);
-      }
 
-      let cust = (prefillCid ? (state.customers || []).find(c => c.id === prefillCid) : null) ||
+      const selectedCid = String(prefillCid || document.getElementById('ir-cid')?.value || '').trim();
+      let cust = (selectedCid ? (state.customers || []).find(c => c.id === selectedCid) : null) ||
         (state.customers || []).find(c => isSameName(c.name, name));
       if (!cust) {
         cust = { id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), name, phone: resolvedPhone, settlementDiscount: 0, openingDues: [], entries: [], payments: [] };
@@ -9543,31 +9521,22 @@
       saveState();
       renderHome();
 
-      if (goToCalc) {
+      showToast(bn ? '💾 জল সেচ ড্রাফট হিসেবে সেভ হয়েছে! (হিস্ট্রি থেকে Edit ও Calculate করুন)' : '💾 Irrigation saved as Draft! (Edit & Calculate in History)');
+
+      if (selectedCid) {
         if (modalStack.length > 0 && modalStack[modalStack.length - 1].key === 'irrigation_entry') {
           modalStack.pop();
         }
-        _nextModalTransition = 'open';
-        openEditIrrigationEntryModal(cust.id, entry.id);
+        openCustomerHistory(cust.id, false);
         return;
       }
-
-      showToast(entry.isDraft
-        ? (bn ? '💾 জল সেচ ড্রাফট হিসেবে সেভ হয়েছে!' : '💾 Irrigation saved as Draft!')
-        : (bn ? '💧 জল সেচ হিসাব সেভ হয়েছে!' : '💧 Irrigation entry saved!'));
-
-      if (prefillCid) {
-        navBack();
-        return;
-      }
-      ['ir-name', 'ir-phone', 'ir-land', 'ir-bigha', 'ir-katha', 'ir-bigha-rate', 'ir-pump-note', 'ir-hrs', 'ir-mins', 'ir-hour-rate'].forEach(id => {
+      ['ir-name', 'ir-phone', 'ir-land', 'ir-cid'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
-      document.getElementById('ir-bigha-preview')?.classList.add('hidden');
-      document.getElementById('ir-name-suggest')?.classList.add('hidden');
+      const sug = document.getElementById('ir-name-suggest');
+      if (sug) { sug.classList.add('hidden'); sug.innerHTML = ''; }
       syncDatePickerDisplay('ir-date', '');
-      try { document.getElementById('ir-name')?.focus(); } catch {}
     }
 
     function isDriverKeywordQuery(raw) {
@@ -9729,13 +9698,14 @@
         }
         desc = res.desc;
       }
-      const exPayload = { id: 'ex_' + Date.now(), date, desc, note, groupKey: normalizeExpenseGroupKey(desc), service, crop, amount };
+      const exPayload = { id: 'ex_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), date, desc, note, groupKey: normalizeExpenseGroupKey(desc), service, crop, amount };
       if (!canEnterLedgerData()) {
         pendingExpensePayload = exPayload;
         showToast(bn ? 'খরচ সেভ করতে আগে Google Drive ও লোকাল ফোল্ডার বাছুন!' : 'Set up Drive & Local Folder before saving expense!');
         openLocalFolderSaveAsPrompt(true, true);
         return;
       }
+      if (!Array.isArray(state.expenses)) state.expenses = [];
       state.expenses.push(exPayload);
       state.expenses.sort(compareByDateDesc);
       saveState();
@@ -10479,7 +10449,7 @@
         totalAmtSnapshot: fin.totalAmount
       });
       if (!Array.isArray(state.expenses)) state.expenses = [];
-      const drvPayCrop = (activeAppMode === 'plowing' && activeCropFilter && activeCropFilter !== 'all') ? activeCropFilter : 'potato';
+      const drvPayCrop = activeAppMode === 'plowing' ? getActiveRoomCrop('plowing') : 'potato';
       state.expenses.push({ id: exId, date, desc, note: '', groupKey: normalizeExpenseGroupKey(desc), service: 'plowing', crop: drvPayCrop, amount, driverPayId: payId, source: 'driver_pay' });
 
       saveState();
@@ -11270,6 +11240,7 @@
           }
         }
       });
+      if (Array.isArray(c.entries)) c.entries.sort(compareByDateDesc);
       const { trimmedPayment } = reconcileCustomerFinancials(c, { recordTrimmed: true, year: state.activeYear });
       historyEditMode = false;
       saveState();
@@ -14034,6 +14005,21 @@
     }
 
     /* ================= জল সেচ এডিট মডাল ================= */
+    function setEditIrrigationBillingMode(mode) {
+      const m = mode === 'hour' ? 'hour' : 'bigha';
+      const uEl = document.getElementById('eir-unit');
+      if (uEl) uEl.value = m;
+      const bBox = document.getElementById('eir-bigha-box');
+      const hBox = document.getElementById('eir-hour-box');
+      if (bBox) bBox.classList.toggle('hidden', m !== 'bigha');
+      if (hBox) hBox.classList.toggle('hidden', m !== 'hour');
+      const bBtn = document.getElementById('eir-mode-bigha');
+      const hBtn = document.getElementById('eir-mode-hour');
+      if (bBtn) bBtn.className = `flex-1 py-2 px-2 text-xs font-extrabold min-h-[42px] transition ${m === 'bigha' ? 'bg-sky-600 text-white' : 'bg-white text-sky-900 hover:bg-sky-50'}`;
+      if (hBtn) hBtn.className = `flex-1 py-2 px-2 text-xs font-extrabold min-h-[42px] transition ${m === 'hour' ? 'bg-sky-600 text-white' : 'bg-white text-sky-900 hover:bg-sky-50'}`;
+      updateEditIrrigationLiveTotal();
+    }
+
     function updateEditIrrigationLiveTotal() {
       const box = document.getElementById('eir-live-total');
       if (!box) return;
@@ -14049,9 +14035,9 @@
         box.innerHTML = `<div class="text-[11px] font-bold text-sky-800">${escapeHtml(areaTxt)} × ${fmtMoney(r)}</div><div class="text-xl font-extrabold text-sky-950 tabular-nums">${fmtMoney(amt)}</div>`;
       } else {
         const h = Math.max(0, Math.floor(toSafeNumber(document.getElementById('eir-hrs')?.value, 0)));
-        const m = Math.max(0, Math.min(59, Math.floor(toSafeNumber(document.getElementById('eir-mins')?.value, 0))));
+        const rawM = Math.max(0, Math.floor(toSafeNumber(document.getElementById('eir-mins')?.value, 0)));
         const r = Math.max(0, toSafeNumber(document.getElementById('eir-hour-rate')?.value, 0));
-        const totMin = h * 60 + m;
+        const totMin = h * 60 + rawM;
         const amt = Math.round((totMin / 60) * r);
         const durTxt = formatMinutesCompact(totMin, bn);
         box.innerHTML = `<div class="text-[11px] font-bold text-sky-800">${escapeHtml(durTxt)} × ${fmtMoney(r)}/${bn ? 'ঘ' : 'h'}</div><div class="text-xl font-extrabold text-sky-950 tabular-nums">${fmtMoney(amt)}</div>`;
@@ -14077,17 +14063,18 @@
         </div>
         <div class="space-y-2.5 text-xs max-w-md w-full mx-auto">
           <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 font-extrabold text-slate-900">${escapeHtml(displayText(c.name))} • ${formatDate(e.date)}</div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="space-y-2">
             <div>
               <label class="font-bold text-slate-700">${bn ? 'ফসল' : 'Crop'}</label>
-              <select id="eir-crop" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-extrabold">${cropOpts}</select>
+              <select id="eir-crop" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-extrabold min-h-[42px]">${cropOpts}</select>
             </div>
             <div>
               <label class="font-bold text-slate-700">${bn ? 'হিসাবের ধরন' : 'Unit'}</label>
-              <select id="eir-unit" onchange="document.getElementById('eir-bigha-box').classList.toggle('hidden', this.value!=='bigha'); document.getElementById('eir-hour-box').classList.toggle('hidden', this.value!=='hour'); updateEditIrrigationLiveTotal();" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-extrabold">
-                <option value="bigha" ${unit === 'bigha' ? 'selected' : ''}>${bn ? 'বিঘা চুক্তি' : 'Bigha'}</option>
-                <option value="hour" ${unit === 'hour' ? 'selected' : ''}>${bn ? 'ঘণ্টা/মিনিট' : 'Hour/Min'}</option>
-              </select>
+              <input id="eir-unit" type="hidden" value="${unit}" />
+              <div class="mt-1 flex rounded-xl border-2 border-sky-300 overflow-hidden bg-white">
+                <button id="eir-mode-bigha" type="button" onclick="setEditIrrigationBillingMode('bigha')" class="flex-1 py-2 px-2 text-xs font-extrabold min-h-[42px] transition ${unit === 'bigha' ? 'bg-sky-600 text-white' : 'bg-white text-sky-900 hover:bg-sky-50'}">${bn ? 'বিঘা' : 'Bigha'}</button>
+                <button id="eir-mode-hour" type="button" onclick="setEditIrrigationBillingMode('hour')" class="flex-1 py-2 px-2 text-xs font-extrabold min-h-[42px] transition ${unit === 'hour' ? 'bg-sky-600 text-white' : 'bg-white text-sky-900 hover:bg-sky-50'}">${bn ? 'ঘণ্টা' : 'Hour'}</button>
+              </div>
             </div>
           </div>
           <div>
@@ -14512,13 +14499,17 @@
     }
 
     // CRITICAL: Always preserve ALL existing snapshots[] and deletedItems[]; respect permanently purged IDs.
+    const MAX_BACKUP_SNAPSHOTS = 20;
     function buildMergedBackupJson(existingEnvelope, currentState) {
       const existingSnaps = (existingEnvelope && Array.isArray(existingEnvelope.snapshots))
         ? existingEnvelope.snapshots.map((s, i) => normalizeSnapshotItem(s, i)).filter(Boolean)
         : [];
       const seenIds = new Set(existingSnaps.map(s => s.id));
       const newSnap = buildSnapshotRecord(currentState, seenIds);
-      const mergedSnapshots = [...existingSnaps, newSnap];
+      const rawMerged = [...existingSnaps, newSnap];
+      const mergedSnapshots = rawMerged.length > MAX_BACKUP_SNAPSHOTS
+        ? rawMerged.slice(rawMerged.length - MAX_BACKUP_SNAPSHOTS)
+        : rawMerged;
       const cleanCurrent = sanitizeStateObject(currentState);
       const purgedSet = loadPurgedDeletedIds();
       const mergedDeleted = mergeDeletedItemsList(
@@ -14664,8 +14655,11 @@
               <button onclick="syncToGoogleDriveNow(false)" class="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm min-h-[50px]">
                 ☁️ ${bn ? 'এখনই ব্যাকআপ নিন' : 'Backup Now'}
               </button>
-              <button onclick="restoreFromGoogleDrive()" class="w-full py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm min-h-[50px]">
-                ⬇️ ${bn ? 'Drive থেকে Restore করুন' : 'Restore from Drive'}
+              <button onclick="restoreFromGoogleDrive(false, { autoApply: true })" class="w-full py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm min-h-[50px]">
+                📥 ${bn ? 'Restore from Drive (সর্বশেষ অটো)' : 'Restore from Drive (Auto Latest)'}
+              </button>
+              <button onclick="restoreFromGoogleDrive(false, { autoApply: false })" class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs min-h-[42px]">
+                🗂️ ${bn ? 'পুরনো স্ন্যাপশট / Recycle Bin দেখুন' : 'Browse Snapshots / Recycle Bin'}
               </button>
             ` : ''}
           </div>
@@ -14730,22 +14724,23 @@
       }
       showToast(bn ? `✅ Google Drive কানেক্ট হয়েছে${driveUserEmail ? ': ' + driveUserEmail : ''}!` : `✅ Google Drive connected${driveUserEmail ? ': ' + driveUserEmail : ''}!`);
       refreshDriveRelatedModals();
+      if (countStateRecords(state) === 0 || (prevEmail && driveUserEmail && prevEmail !== driveUserEmail.toLowerCase())) {
+        // Freshly installed / empty local ledger / switched Gmail: auto-restore full backup from Drive immediately!
+        showToast(bn ? '⏳ Drive থেকে পুরনো সম্পূর্ণ ব্যাকআপ অটো-রিস্টোর হচ্ছে...' : '⏳ Auto-restoring full backup from Drive...');
+        await restoreFromGoogleDrive(false, { autoApply: true, silentIfMissing: true });
+      }
       if (_postSignInRequireLocalFolder) {
         _postSignInRequireLocalFolder = false;
         if (!hasAnyLocalFolder()) {
           if (countStateRecords(state) > 0) {
-            syncToGoogleDriveNow(false);
+            syncToGoogleDriveNow(true);
           }
           setTimeout(() => openLocalFolderSaveAsPrompt(false, true), 260);
           return;
         }
       }
       if (countStateRecords(state) > 0) {
-        syncToGoogleDriveNow(false);
-      } else {
-        // Freshly installed / empty local ledger: check Drive immediately for full backup to restore
-        showToast(bn ? '⏳ Drive-এ পুরনো সম্পূর্ণ ব্যাকআপ খোঁজা হচ্ছে...' : '⏳ Checking Drive for existing full backup...');
-        setTimeout(() => restoreFromGoogleDrive(false), 350);
+        syncToGoogleDriveNow(true);
       }
     };
 
@@ -14875,18 +14870,19 @@
               } catch {}
               showToast(bn ? '✅ Google Drive কানেক্ট হয়েছে!' : '✅ Google Drive connected!');
               refreshDriveRelatedModals();
+              if (countStateRecords(state) === 0) {
+                await restoreFromGoogleDrive(false, { autoApply: true, silentIfMissing: true });
+              }
               if (_postSignInRequireLocalFolder) {
                 _postSignInRequireLocalFolder = false;
                 if (!hasAnyLocalFolder()) {
-                  if (countStateRecords(state) > 0) syncToGoogleDriveNow(false);
+                  if (countStateRecords(state) > 0) syncToGoogleDriveNow(true);
                   setTimeout(() => openLocalFolderSaveAsPrompt(false, true), 260);
                   return;
                 }
               }
               if (countStateRecords(state) > 0) {
-                syncToGoogleDriveNow(false);
-              } else {
-                setTimeout(() => restoreFromGoogleDrive(false), 350);
+                syncToGoogleDriveNow(true);
               }
             } else {
               showToast(bn ? 'Google সাইন-ইন বাতিল বা ব্যর্থ হয়েছে!' : 'Google Sign-In cancelled or failed!');
@@ -15137,15 +15133,17 @@
       }
     }
 
-    async function restoreFromGoogleDrive(didRetry = false) {
-      if (guardPracticeModeBlocked('Drive Restore', 'Drive Restore')) return;
+    async function restoreFromGoogleDrive(didRetry = false, opts = {}) {
+      if (guardPracticeModeBlocked('Drive Restore', 'Drive Restore')) return false;
       const bn = state.lang === 'bn';
+      const autoApply = Boolean(opts && opts.autoApply);
+      const silentIfMissing = Boolean(opts && opts.silentIfMissing);
       if (!driveAccessToken && driveUserEmail && !didRetry && isNativeAndroidAuthAvailable()) {
         await trySilentDriveRefresh('restore');
       }
       if (!driveAccessToken) {
-        showToast(bn ? 'আগে Google Drive কানেক্ট করুন!' : 'Connect Google Drive first!');
-        return;
+        if (!silentIfMissing) showToast(bn ? 'আগে Google Drive কানেক্ট করুন!' : 'Connect Google Drive first!');
+        return false;
       }
       try {
         const folderId = await getOrCreateDriveBackupFolderId();
@@ -15165,13 +15163,23 @@
           }
         }
         if (!fileId) {
-          showToast(bn ? 'Drive-এ কোনো agrotrac_backup.json পাওয়া যায়নি!' : 'No agrotrac_backup.json found in Drive!');
-          return;
+          if (!silentIfMissing) showToast(bn ? 'Drive-এ কোনো agrotrac_backup.json পাওয়া যায়নি!' : 'No agrotrac_backup.json found in Drive!');
+          return false;
         }
         const envelope = await readDriveJsonEnvelope(fileId);
         if (!envelope) {
-          showToast(bn ? 'Drive ব্যাকআপ ফাইলটি সঠিক নয় বা খালি!' : 'Drive backup file is invalid or empty!');
-          return;
+          if (!silentIfMissing) showToast(bn ? 'Drive ব্যাকআপ ফাইলটি সঠিক নয় বা খালি!' : 'Drive backup file is invalid or empty!');
+          return false;
+        }
+        if (autoApply && envelopeHasRestoreData(envelope)) {
+          const candidates = getFullRestoreCandidates(envelope);
+          if (candidates.length > 0 && candidates[0].data) {
+            applyEnvelopeCandidateDirectly(envelope, candidates[0], 'drive');
+            return true;
+          }
+        }
+        if (autoApply && silentIfMissing) {
+          return false;
         }
         openRestoreSnapshotModal({
           source: 'drive',
@@ -15180,12 +15188,18 @@
           fileName: DRIVE_JSON_NAME,
           envelope
         });
+        return true;
       } catch (err) {
         if (err && err.status === 401) {
           driveAccessToken = '';
           persistDriveMeta({ accessToken: '', expiresAt: 0 });
+          if (!didRetry && driveUserEmail && isNativeAndroidAuthAvailable()) {
+            const refreshed = await trySilentDriveRefresh('restore_401');
+            if (refreshed) return restoreFromGoogleDrive(true, opts);
+          }
         }
-        showToast(bn ? 'Drive থেকে ব্যাকআপ পড়া যায়নি!' : 'Failed reading Drive backup!');
+        if (!silentIfMissing) showToast(bn ? 'Drive থেকে ব্যাকআপ পড়া যায়নি!' : 'Failed reading Drive backup!');
+        return false;
       }
     }
 
@@ -15772,6 +15786,55 @@
       renderRestoreSnapshotList();
     }
 
+    function applyEnvelopeCandidateDirectly(envelope, target, source = 'drive') {
+      const bn = state.lang === 'bn';
+      const clean = sanitizeStateObject(JSON.parse(JSON.stringify(target.data)));
+      // Preserve active year if current data resides inside yearsStore
+      if (!Array.isArray(clean.customers) || clean.customers.length === 0) {
+        const yKeys = Object.keys(clean.yearsStore || {}).filter(y => {
+          const ys = clean.yearsStore[y];
+          return ys && ((Array.isArray(ys.customers) && ys.customers.length > 0) || (Array.isArray(ys.expenses) && ys.expenses.length > 0));
+        }).sort();
+        if (yKeys.length > 0) {
+          const bestY = yKeys[yKeys.length - 1];
+          clean.activeYear = bestY;
+          clean.customers = Array.isArray(clean.yearsStore[bestY].customers) ? clean.yearsStore[bestY].customers : [];
+          clean.expenses = Array.isArray(clean.yearsStore[bestY].expenses) ? clean.yearsStore[bestY].expenses : [];
+        }
+      }
+      const currentLang = state.lang;
+      if (currentLang === 'bn' || currentLang === 'en') clean.lang = currentLang;
+      const purgedSet = loadPurgedDeletedIds();
+      clean.deletedItems = mergeDeletedItemsList(
+        envelope?.deletedItems || [],
+        mergeDeletedItemsList(clean.deletedItems || [], state.deletedItems || [], purgedSet),
+        purgedSet
+      );
+      (clean.customers || []).forEach(c => {
+        if (!Array.isArray(c.entries)) c.entries = [];
+        if (!Array.isArray(c.payments)) c.payments = [];
+      });
+      migrateStateData(clean, { force: true });
+      state = clean;
+      const fromDrive = source === 'drive';
+      saveState({ skipDriveAutoSync: true, skipLocalAutoSync: true });
+      if (!isPracticeMode && fromDrive && hasAnyLocalFolder()) {
+        if (getNativeFolderLabel()) saveToNativeBackupFolder(true);
+        else if (localDirHandle) writeFilesToLocalFolder(localDirHandle).catch(() => {});
+      }
+      initYearStore();
+      applyThemeAndBg();
+      initWelcomeScreen();
+      renderHome();
+      markBackupDone();
+      const m = target.metrics || computeSnapshotMetrics(clean);
+      restoreModalCtx = null;
+      navCloseAll();
+      showToast(bn
+        ? `✅ সম্পূর্ণ ব্যাকআপ অটো-রিস্টোর হয়েছে! (${toBnNum(String(m.totalCustomers))} গ্রাহক, ${toBnNum(String(m.totalEntries))} এন্ট্রি, ${toBnNum(String(m.totalExpenses))} খরচ)`
+        : `✅ Full backup restored! (${m.totalCustomers} customers, ${m.totalEntries} entries, ${m.totalExpenses} expenses)`);
+    }
+
     function applyFullSnapshotRestore(idx) {
       if (!restoreModalCtx || restoreModalCtx.busy) return;
       const bn = state.lang === 'bn';
@@ -15783,54 +15846,7 @@
       }
       restoreModalCtx.busy = true;
       try {
-        const clean = sanitizeStateObject(JSON.parse(JSON.stringify(target.data)));
-        // Preserve active year if current data resides inside yearsStore
-        if (!Array.isArray(clean.customers) || clean.customers.length === 0) {
-          const yKeys = Object.keys(clean.yearsStore || {}).filter(y => {
-            const ys = clean.yearsStore[y];
-            return ys && ((Array.isArray(ys.customers) && ys.customers.length > 0) || (Array.isArray(ys.expenses) && ys.expenses.length > 0));
-          }).sort();
-          if (yKeys.length > 0) {
-            const bestY = yKeys[yKeys.length - 1];
-            clean.activeYear = bestY;
-            clean.customers = Array.isArray(clean.yearsStore[bestY].customers) ? clean.yearsStore[bestY].customers : [];
-            clean.expenses = Array.isArray(clean.yearsStore[bestY].expenses) ? clean.yearsStore[bestY].expenses : [];
-          }
-        }
-        // Keep current UI language if user already switched
-        const currentLang = state.lang;
-        if (currentLang === 'bn' || currentLang === 'en') clean.lang = currentLang;
-        // Merge Recycle Bin items from both envelope & memory (respecting permanently purged IDs)
-        const purgedSet = loadPurgedDeletedIds();
-        clean.deletedItems = mergeDeletedItemsList(
-          restoreModalCtx.envelope?.deletedItems || [],
-          mergeDeletedItemsList(clean.deletedItems || [], state.deletedItems || [], purgedSet),
-          purgedSet
-        );
-        // Ensure every customer has reconciled totals structure
-        (clean.customers || []).forEach(c => {
-          if (!Array.isArray(c.entries)) c.entries = [];
-          if (!Array.isArray(c.payments)) c.payments = [];
-        });
-        migrateStateData(clean, { force: true });
-        state = clean;
-        const fromDrive = restoreModalCtx && restoreModalCtx.source === 'drive';
-        saveState({ skipDriveAutoSync: true, skipLocalAutoSync: true });
-        if (!isPracticeMode && fromDrive && hasAnyLocalFolder()) {
-          if (getNativeFolderLabel()) saveToNativeBackupFolder(true);
-          else if (localDirHandle) writeFilesToLocalFolder(localDirHandle).catch(() => {});
-        }
-        initYearStore();
-        applyThemeAndBg();
-        initWelcomeScreen();
-        renderHome();
-        markBackupDone();
-        const m = target.metrics;
-        restoreModalCtx = null;
-        navCloseAll();
-        showToast(bn
-          ? `✅ সম্পূর্ণ ব্যাকআপ Restore হয়েছে! (${toBnNum(String(m.totalCustomers))} গ্রাহক, ${toBnNum(String(m.totalEntries))} এন্ট্রি, ${toBnNum(String(m.totalExpenses))} খরচ)`
-          : `✅ Full backup restored! (${m.totalCustomers} customers, ${m.totalEntries} entries, ${m.totalExpenses} expenses)`);
+        applyEnvelopeCandidateDirectly(restoreModalCtx.envelope, target, restoreModalCtx.source);
       } catch {
         if (restoreModalCtx) restoreModalCtx.busy = false;
         showToast(bn ? 'ব্যাকআপ Restore ব্যর্থ হয়েছে!' : 'Full backup restore failed!');
@@ -16322,8 +16338,9 @@
         const existingIdx = parent.payments.findIndex(x => x.id === orig.id);
         const existingSameAmt = existingIdx >= 0 ? Math.round(toSafeNumber(parent.payments[existingIdx].amount, 0)) : 0;
         const availableDue = curTotals.due + existingSameAmt;
-        // BUG #1 FIX: Never silently drop a restored payment when bill is already covered!
-        if (pAmt > availableDue) {
+        // BUG #1 FIX: Never silently drop a restored non-advance payment when bill is already covered!
+        // Advance payments (isAdvance === true) are protected by reconcileCustomerFinancials and may exceed due.
+        if (!orig.isAdvance && pAmt > availableDue) {
           return {
             ok: false,
             reason: bn
@@ -16341,15 +16358,16 @@
         const parent = findOrRecreateParentCustomer(bucket, item);
         const restoredDisc = Math.max(0, Math.round(toSafeNumber(orig.settlementDiscount ?? orig.amount ?? item.amount, 0)));
         const curTotals = calcCustomerTotals(parent);
-        const clampedDisc = Math.min(curTotals.grossTotal, restoredDisc);
-        const newNet = Math.max(0, curTotals.grossTotal - clampedDisc);
-        // BUG #2 FIX: Never silently erase real paid cash when restoring an old discount!
-        if (curTotals.totalPaid > newNet) {
+        const clampedDisc = Math.min(curTotals.currentGross, restoredDisc);
+        const newNet = curTotals.openingTotal + Math.max(0, curTotals.currentGross - clampedDisc);
+        const nonAdvPaid = (parent.payments || []).reduce((s, p) => s + ((p && !p.isAdvance) ? Math.max(0, Math.round(toSafeNumber(p.amount, 0))) : 0), 0);
+        // BUG #2 FIX: Never silently erase real non-advance paid cash when restoring an old discount!
+        if (nonAdvPaid > newNet) {
           return {
             ok: false,
             reason: bn
-              ? `${displayText(parent.name)}: গ্রাহক ইতিমধ্যে ${fmtMoney(curTotals.totalPaid)} দিয়েছেন! ${fmtMoney(clampedDisc)} ছাড় Restore করলে আসল টাকা কাটা যাবে। আগে হিসাব ঠিক করুন।`
-              : `${displayText(parent.name)}: Customer already paid ${fmtMoney(curTotals.totalPaid)}. Restoring ${fmtMoney(clampedDisc)} discount would trim real paid cash.`
+              ? `${displayText(parent.name)}: গ্রাহক ইতিমধ্যে ${fmtMoney(nonAdvPaid)} দিয়েছেন! ${fmtMoney(clampedDisc)} ছাড় Restore করলে আসল টাকা কাটা যাবে। আগে হিসাব ঠিক করুন।`
+              : `${displayText(parent.name)}: Customer already paid ${fmtMoney(nonAdvPaid)}. Restoring ${fmtMoney(clampedDisc)} discount would trim real paid cash.`
           };
         }
         parent.settlementDiscount = clampedDisc;
@@ -16377,6 +16395,22 @@
       }
     }
 
+    function _buildCappedEnvelope(baseEnvelope, nextStateObj, nextModalList) {
+      const rawSnaps = Array.isArray(baseEnvelope?.snapshots) ? baseEnvelope.snapshots : [];
+      const cappedSnaps = rawSnaps.length > MAX_BACKUP_SNAPSHOTS
+        ? rawSnaps.slice(rawSnaps.length - MAX_BACKUP_SNAPSHOTS)
+        : rawSnaps;
+      return {
+        ...(baseEnvelope || {}),
+        app: 'AgroTrac',
+        version: BACKUP_SCHEMA_VERSION,
+        updatedAt: new Date().toISOString(),
+        current: JSON.parse(JSON.stringify(sanitizeStateObject(nextStateObj))),
+        snapshots: cappedSnaps,
+        deletedItems: nextModalList
+      };
+    }
+
     async function restoreDeletedItem(delId) {
       if (!restoreModalCtx || restoreModalCtx.busy) return;
       const bn = state.lang === 'bn';
@@ -16390,41 +16424,27 @@
         showToast('⚠️ ' + res.reason);
         return;
       }
-      restoreModalCtx.busy = true;
-      renderRestoreSnapshotList();
       try {
         const nextModalList = (restoreModalCtx.deletedItems || []).filter(x => x.delId !== delId);
         state.deletedItems = (state.deletedItems || []).filter(x => x.delId !== delId);
         if (restoreModalCtx.selectedIds instanceof Set) restoreModalCtx.selectedIds.delete(delId);
-        const updatedEnvelope = {
-          ...(restoreModalCtx.envelope || {}),
-          app: 'AgroTrac',
-          version: BACKUP_SCHEMA_VERSION,
-          updatedAt: new Date().toISOString(),
-          current: JSON.parse(JSON.stringify(sanitizeStateObject(state))),
-          snapshots: Array.isArray(restoreModalCtx.envelope?.snapshots) ? restoreModalCtx.envelope.snapshots : [],
-          deletedItems: nextModalList
-        };
-        if (restoreModalCtx.source === 'drive' || restoreModalCtx.source === 'local_folder') {
-          await persistRestoreModalEnvelope(updatedEnvelope);
-        }
         addPurgedDeletedId(delId);
+        const updatedEnvelope = _buildCappedEnvelope(restoreModalCtx.envelope, state, nextModalList);
         restoreModalCtx.envelope = updatedEnvelope;
         restoreModalCtx.deletedItems = nextModalList;
         restoreModalCtx.pendingDeleteId = '';
-        saveState({ skipDriveAutoSync: restoreModalCtx.source === 'drive', skipLocalAutoSync: restoreModalCtx.source === 'local_folder' });
+        if (restoreModalCtx.source === 'local_file') {
+          triggerBlobDownload(JSON.stringify(updatedEnvelope, null, 2), restoreModalCtx.fileName || DRIVE_JSON_NAME, 'application/json');
+        }
+        saveState();
         renderHome();
+        renderRestoreSnapshotList();
         const meta = getDeletedTypeMeta(item.type);
         showToast(bn
           ? `✅ Restore সম্পন্ন: ${meta.label} — ${displayText(item.name)}${res.restoredExpense ? ' (খরচ ট্যাবে ফিরেছে)' : ''}`
           : `✅ Restored ${meta.label}: ${displayText(item.name)}${res.restoredExpense ? ' (back in Expense tab)' : ''}`);
       } catch {
         showToast(bn ? 'Restore করতে সমস্যা হয়েছে!' : 'Failed to restore item!');
-      } finally {
-        if (restoreModalCtx) {
-          restoreModalCtx.busy = false;
-          renderRestoreSnapshotList();
-        }
       }
     }
 
@@ -16439,9 +16459,6 @@
       const targets = (restoreModalCtx.deletedItems || [])
         .filter(x => selSet.has(x.delId))
         .sort((a, b) => (orderRank[a.type] || 9) - (orderRank[b.type] || 9));
-
-      restoreModalCtx.busy = true;
-      renderRestoreSnapshotList();
 
       const restoredIds = new Set();
       let skippedReason = '';
@@ -16465,24 +16482,17 @@
         if (restoredIds.size > 0) {
           const nextModalList = (restoreModalCtx.deletedItems || []).filter(x => !restoredIds.has(x.delId));
           state.deletedItems = (state.deletedItems || []).filter(x => !restoredIds.has(x.delId));
-          const updatedEnvelope = {
-            ...(restoreModalCtx.envelope || {}),
-            app: 'AgroTrac',
-            version: BACKUP_SCHEMA_VERSION,
-            updatedAt: new Date().toISOString(),
-            current: JSON.parse(JSON.stringify(sanitizeStateObject(state))),
-            snapshots: Array.isArray(restoreModalCtx.envelope?.snapshots) ? restoreModalCtx.envelope.snapshots : [],
-            deletedItems: nextModalList
-          };
-          if (restoreModalCtx.source === 'drive' || restoreModalCtx.source === 'local_folder') {
-            await persistRestoreModalEnvelope(updatedEnvelope);
-          }
           restoredIds.forEach(id => addPurgedDeletedId(id));
+          const updatedEnvelope = _buildCappedEnvelope(restoreModalCtx.envelope, state, nextModalList);
           restoreModalCtx.envelope = updatedEnvelope;
           restoreModalCtx.deletedItems = nextModalList;
-          saveState({ skipDriveAutoSync: restoreModalCtx.source === 'drive', skipLocalAutoSync: restoreModalCtx.source === 'local_folder' });
+          if (restoreModalCtx.source === 'local_file') {
+            triggerBlobDownload(JSON.stringify(updatedEnvelope, null, 2), restoreModalCtx.fileName || DRIVE_JSON_NAME, 'application/json');
+          }
+          saveState();
           renderHome();
         }
+        renderRestoreSnapshotList();
         if (skippedCount > 0) {
           showToast(bn
             ? `✅ ${toBnNum(String(restoredIds.size))}টি Restore হয়েছে, ⚠️ ${toBnNum(String(skippedCount))}টি বাকি: ${skippedReason}`
@@ -16494,47 +16504,30 @@
         }
       } catch {
         showToast(bn ? 'Restore সেভ করতে সমস্যা হয়েছে!' : 'Failed saving restored items!');
-      } finally {
-        if (restoreModalCtx) {
-          restoreModalCtx.busy = false;
-          renderRestoreSnapshotList();
-        }
       }
     }
 
     async function permanentDeleteItem(delId) {
       if (!restoreModalCtx || restoreModalCtx.busy) return;
       const bn = state.lang === 'bn';
-      const nextModalList = (restoreModalCtx.deletedItems || []).filter(x => x.delId !== delId);
-      const nextStateDeleted = (state.deletedItems || []).filter(x => x.delId !== delId);
-      const updatedEnvelope = {
-        ...(restoreModalCtx.envelope || {}),
-        app: 'AgroTrac',
-        version: BACKUP_SCHEMA_VERSION,
-        updatedAt: new Date().toISOString(),
-        current: JSON.parse(JSON.stringify(sanitizeStateObject({ ...state, deletedItems: nextStateDeleted }))),
-        snapshots: Array.isArray(restoreModalCtx.envelope?.snapshots) ? restoreModalCtx.envelope.snapshots : [],
-        deletedItems: nextModalList
-      };
-      restoreModalCtx.busy = true;
-      renderRestoreSnapshotList();
       try {
-        await persistRestoreModalEnvelope(updatedEnvelope);
+        const nextModalList = (restoreModalCtx.deletedItems || []).filter(x => x.delId !== delId);
+        const nextStateDeleted = (state.deletedItems || []).filter(x => x.delId !== delId);
         addPurgedDeletedId(delId);
         state.deletedItems = nextStateDeleted;
         if (restoreModalCtx.selectedIds instanceof Set) restoreModalCtx.selectedIds.delete(delId);
+        const updatedEnvelope = _buildCappedEnvelope(restoreModalCtx.envelope, state, nextModalList);
         restoreModalCtx.envelope = updatedEnvelope;
         restoreModalCtx.deletedItems = nextModalList;
         restoreModalCtx.pendingDeleteId = '';
-        saveState({ skipDriveAutoSync: true, skipLocalAutoSync: true });
+        if (restoreModalCtx.source === 'local_file') {
+          triggerBlobDownload(JSON.stringify(updatedEnvelope, null, 2), restoreModalCtx.fileName || DRIVE_JSON_NAME, 'application/json');
+        }
+        saveState();
+        renderRestoreSnapshotList();
         showToast(bn ? '🗑️ স্থায়ীভাবে মুছে ফেলা হয়েছে!' : '🗑️ Permanently deleted!');
       } catch {
         showToast(bn ? 'স্থায়ীভাবে মুছতে সমস্যা হয়েছে!' : 'Failed to permanently delete item!');
-      } finally {
-        if (restoreModalCtx) {
-          restoreModalCtx.busy = false;
-          renderRestoreSnapshotList();
-        }
       }
     }
 
@@ -16543,37 +16536,25 @@
       const bn = state.lang === 'bn';
       const selSet = restoreModalCtx.selectedIds instanceof Set ? restoreModalCtx.selectedIds : new Set();
       if (selSet.size === 0) return;
-      const delCount = selSet.size;
-      const nextModalList = (restoreModalCtx.deletedItems || []).filter(x => !selSet.has(x.delId));
-      const nextStateDeleted = (state.deletedItems || []).filter(x => !selSet.has(x.delId));
-      const updatedEnvelope = {
-        ...(restoreModalCtx.envelope || {}),
-        app: 'AgroTrac',
-        version: BACKUP_SCHEMA_VERSION,
-        updatedAt: new Date().toISOString(),
-        current: JSON.parse(JSON.stringify(sanitizeStateObject({ ...state, deletedItems: nextStateDeleted }))),
-        snapshots: Array.isArray(restoreModalCtx.envelope?.snapshots) ? restoreModalCtx.envelope.snapshots : [],
-        deletedItems: nextModalList
-      };
-      restoreModalCtx.busy = true;
-      renderRestoreSnapshotList();
       try {
-        await persistRestoreModalEnvelope(updatedEnvelope);
+        const delCount = selSet.size;
+        const nextModalList = (restoreModalCtx.deletedItems || []).filter(x => !selSet.has(x.delId));
+        const nextStateDeleted = (state.deletedItems || []).filter(x => !selSet.has(x.delId));
         selSet.forEach(id => addPurgedDeletedId(id));
         selSet.clear();
         state.deletedItems = nextStateDeleted;
+        const updatedEnvelope = _buildCappedEnvelope(restoreModalCtx.envelope, state, nextModalList);
         restoreModalCtx.envelope = updatedEnvelope;
         restoreModalCtx.deletedItems = nextModalList;
         restoreModalCtx.pendingBatchDelete = false;
-        saveState({ skipDriveAutoSync: true, skipLocalAutoSync: true });
+        if (restoreModalCtx.source === 'local_file') {
+          triggerBlobDownload(JSON.stringify(updatedEnvelope, null, 2), restoreModalCtx.fileName || DRIVE_JSON_NAME, 'application/json');
+        }
+        saveState();
+        renderRestoreSnapshotList();
         showToast(bn ? `🗑️ ${toBnNum(String(delCount))}টি আইটেম স্থায়ীভাবে মুছে ফেলা হয়েছে!` : `🗑️ Permanently deleted ${delCount} items!`);
       } catch {
         showToast(bn ? 'স্থায়ীভাবে মুছতে সমস্যা হয়েছে!' : 'Failed to permanently delete selected items!');
-      } finally {
-        if (restoreModalCtx) {
-          restoreModalCtx.busy = false;
-          renderRestoreSnapshotList();
-        }
       }
     }
 
@@ -19281,6 +19262,8 @@
     window.onload = function () {
       initYearStore();
       initWelcomeScreen();
+      const welcomeEl = document.getElementById('welcome-screen');
+      if (welcomeEl) welcomeEl.classList.remove('hidden', 'invisible', 'pointer-events-none');
       applyThemeAndBg();
       renderHome();
       setTimeout(() => checkForAppUpdate(false), 1800);
