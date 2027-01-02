@@ -897,7 +897,7 @@
         <div class="min-w-0 flex flex-col leading-tight">
           <div id="hdr-app-name" class="font-extrabold text-white drop-shadow min-w-0 truncate">অ্যাগ্রোট্র্যাক</div>
           <button id="btn-hdr-room-switch" type="button" onclick="event.stopPropagation(); toggleRoomSwitcherMenu(this)" aria-label="Switch Room" title="Switch Room"
-            class="mt-0.5 inline-flex items-center gap-1 self-start max-w-full px-2 py-0.5 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 border border-white/40 text-[10px] font-extrabold text-white leading-none whitespace-nowrap transition cursor-pointer">
+            class="mt-0.5 relative z-20 inline-flex items-center gap-1 self-start max-w-full px-2.5 py-1 min-h-[30px] rounded-full bg-white/25 hover:bg-white/35 active:scale-95 border border-white/50 text-[10.5px] font-extrabold text-white leading-none whitespace-nowrap transition cursor-pointer">
             <span id="hdr-company" class="truncate">🌐 সব হিসাব</span><span aria-hidden="true" class="text-[9px] opacity-90">▾</span>
           </button>
         </div>
@@ -1949,12 +1949,13 @@
     function switchRoomInstant(mode) {
       closeRoomSwitcherMenu();
       const target = (mode === 'plowing' || mode === 'irrigation') ? mode : 'all';
+      if (typeof navCloseAll === 'function') navCloseAll(true);
       if (target === activeAppMode) {
-        if (typeof navCloseAll === 'function') navCloseAll();
+        document.getElementById('mode-hub-screen')?.classList.add('hidden');
+        try { if (typeof applyThemeAndBg === 'function') applyThemeAndBg(); } catch {}
         renderHome();
         return;
       }
-      if (typeof navCloseAll === 'function') navCloseAll();
       enterAppMode(target);
       const bn = state.lang === 'bn';
       showToast(`${getRoomSwitcherLabel(target, bn)} ${bn ? 'চালু হয়েছে' : 'opened'}`);
@@ -2988,6 +2989,7 @@
       }
     }
     function hydrateSavedDriveSession() {
+      if (typeof isExplicitlyLoggedOut === 'function' && isExplicitlyLoggedOut()) return;
       try {
         const meta = JSON.parse(localStorage.getItem(DRIVE_META_KEY) || '{}');
         if (meta && typeof meta === 'object') {
@@ -3321,8 +3323,8 @@
       confirmAction(
         bn ? 'Log Out?' : 'Log Out?',
         bn
-          ? 'সব জায়গা (Gmail/Drive ও Local Folder) থেকে লগআউট হবে এবং Welcome পেজে নতুন করে লগইন করতে হবে। (আপনার আগের সব হিসাবের ডেটা সুরক্ষিত থাকবে।)'
-          : 'Log out from Gmail/Drive and Local Folder and return to Welcome login form? (All saved ledger data stays safe.)',
+          ? 'অ্যাপের ভেতরে লোড থাকা সব ডেটা সরে যাবে এবং Gmail/Drive ও Local Folder ডিসকানেক্ট হবে। (আপনার Google Drive ব্যাকআপ ও Local Folder-এর JSON ফাইল সুরক্ষিত থাকবে।)'
+          : 'All loaded data inside the app will be cleared, and Gmail/Drive & Local Folder will be disconnected. (Your Google Drive backup and Local Folder JSON file remain completely safe.)',
         () => fullLogoutToWelcomeScreen()
       );
     }
@@ -3333,8 +3335,10 @@
       _googleSignInInFlight = false;
       _forceFreshGoogleSignIn = true;
       _postSignInRequireLocalFolder = false;
-      if (isPracticeMode) restoreRealStateFromPractice();
-      else { isPracticeMode = false; syncPracticeModeBanner(); }
+      const keptLang = (state && state.lang === 'en') ? 'en' : 'bn';
+      isPracticeMode = false;
+      _realStateBackup = null;
+      syncPracticeModeBanner();
       setExplicitlyLoggedOut(true);
       clearTimeout(driveSyncTimer);
       clearTimeout(localSyncTimer);
@@ -3342,15 +3346,44 @@
       driveUserEmail = '';
       driveBackupFolderId = '';
       driveBackupFileId = '';
+      driveLastAuthError = '';
       localDirHandle = null;
+      pendingNewEntryPayload = null;
+      pendingExpensePayload = null;
+      pendingExistFolderPayload = null;
+      activeAppMode = 'all';
+      activeServiceFilter = 'all';
+      activeCropFilter = 'all';
+      activeTab = 'all';
+      // Wipe ONLY in-app loaded data/caches — NEVER delete Local Folder JSON files or Google Drive backups!
       try { localStorage.removeItem(DRIVE_META_KEY); } catch {}
+      try { localStorage.removeItem(STORAGE_KEY); } catch {}
+      try { localStorage.removeItem(PURGED_DEL_IDS_KEY); } catch {}
+      try { localStorage.removeItem(LAST_BACKUP_KEY); } catch {}
+      try { localStorage.removeItem(LAST_PLOW_CROP_KEY); } catch {}
+      try { localStorage.removeItem(LAST_IRR_CROP_KEY); } catch {}
+      try { localStorage.removeItem(SECURITY_KEY); } catch {}
       clearLoginProfile();
+      state = sanitizeStateObject({
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        lang: keptLang,
+        activeYear: String(new Date().getFullYear()),
+        yearsStore: {},
+        crops: DEFAULT_CROPS.map(c => ({ ...c })),
+        settings: { ...(DEFAULT_STATE.settings || {}) },
+        customers: [],
+        expenses: [],
+        deletedItems: [],
+        driver: normalizeDriverState(null)
+      });
       if (isNativeAndroidAuthAvailable() && typeof window.AndroidAuthBridge.signOut === 'function') {
         try { window.AndroidAuthBridge.signOut(); } catch {}
       }
       if (window.AgroTracAndroid && typeof window.AgroTracAndroid.clearBackupFolder === 'function') {
+        // Releases folder URI permission only; never deletes the JSON backup file inside the folder.
         try { window.AgroTracAndroid.clearBackupFolder(); } catch {}
       }
+      try { renderHome(); } catch {}
       updateLocalSaveDot();
       closeGreenCalendar();
       navCloseAll();
@@ -3364,7 +3397,7 @@
         _silentLogoutInProgress = false;
       }, 2500);
       setTimeout(() => openWelcomeLoginFormModal(), 240);
-      showToast(state.lang === 'bn' ? '✅ সব জায়গা থেকে লগআউট হয়েছে। আবার লগইন করুন।' : '✅ Logged out from Drive & Local Folder. Sign in again.');
+      showToast(state.lang === 'bn' ? '✅ লগআউট সম্পন্ন! অ্যাপের লোড থাকা ডেটা সরে গেছে (ব্যাকআপ ফাইল সুরক্ষিত আছে)।' : '✅ Logged out! In-app data cleared (backup files stay safe).');
     }
 
     function initWelcomeScreen() {
@@ -4675,7 +4708,7 @@
       const totalMin = Math.round(toSafeNumber(u?.plowingMin, 0) + toSafeNumber(u?.irrMin, 0));
       const bigha = toSafeNumber(u?.bigha, 0);
       const parts = [`⏱️ ${fmtNum(totalMin)} ${bn ? 'মি.' : 'min'}`];
-      if (bigha > 0) parts.push(formatBighaValueText(bigha, bn));
+      if (bigha > 0) parts.push(formatBighaKathaText(bigha, bn));
       return parts.join(' • ');
     }
 
@@ -6275,7 +6308,7 @@
         hdrSub.textContent = getRoomSwitcherLabel(activeAppMode, bn);
         hdrSub.classList.remove('hidden');
       }
-      if (typeof applyHomeServiceTheme === 'function') applyHomeServiceTheme();
+      try { if (typeof applyHomeServiceTheme === 'function') applyHomeServiceTheme(); } catch {}
       setEl('btn-lang', bn ? 'EN' : 'বাং');
       setEl('btn-new-entry', bn ? 'এন্ট্রি' : 'Entry');
       setEl('btn-irrigation-entry', bn ? 'এন্ট্রি' : 'Entry');
@@ -6291,7 +6324,7 @@
       setEl('lbl-sum-profit', bn ? '📈 নিট লাভ' : '📈 Net Profit');
       setEl('lbl-sum-loss', bn ? '📉 লোকসান' : '📉 Loss');
 
-      renderHomeScopeChips();
+      try { renderHomeScopeChips(); } catch {}
 
       // Strict room-based 2x2 action grid in ALL 3 rooms
       const actionGrid = document.getElementById('home-action-grid');
@@ -6322,21 +6355,23 @@
       const paidUnitsSum = { plowingMin: 0, bigha: 0, irrMin: 0 };
       const counts = { all: 0, draft: 0, unpaid: 0, partial: 0, paid: 0 };
 
-      state.customers.forEach(c => {
+      (Array.isArray(state.customers) ? state.customers : []).forEach(c => {
+        if (!c || typeof c !== 'object') return;
         const hasMatch = isAll ||
-          (c.entries || []).some(e => entryMatchesScope(e, scope)) ||
-          (c.openingDues || []).some(od => openingDueMatchesScope(od, scope));
+          (Array.isArray(c.entries) && c.entries.some(e => e && entryMatchesScope(e, scope))) ||
+          (Array.isArray(c.openingDues) && c.openingDues.some(od => od && openingDueMatchesScope(od, scope)));
         if (!hasMatch) return;
         counts.all += 1;
-        const t = calcCustomerTotals(c, scope);
+        let t;
+        try { t = calcCustomerTotals(c, scope); } catch { return; }
         counts[t.status] = (counts[t.status] || 0) + 1;
-        totalDue += t.due;
-        totalDiscount += t.discount;
-        totalIncome += t.totalPaid;
-        totalCurrentNet += t.netCurrent;
-        totalOpeningDue += t.openingRemaining;
-        totalOpeningOriginal += t.openingTotal;
-        totalOpeningPaid += t.openingPaid;
+        totalDue += toSafeNumber(t.due, 0);
+        totalDiscount += toSafeNumber(t.discount, 0);
+        totalIncome += toSafeNumber(t.totalPaid, 0);
+        totalCurrentNet += toSafeNumber(t.netCurrent, 0);
+        totalOpeningDue += toSafeNumber(t.openingRemaining, 0);
+        totalOpeningOriginal += toSafeNumber(t.openingTotal, 0);
+        totalOpeningPaid += toSafeNumber(t.openingPaid, 0);
         dueUnitsSum.plowingMin += toSafeNumber(t.dueUnits?.plowingMin, 0);
         dueUnitsSum.bigha += toSafeNumber(t.dueUnits?.bigha, 0);
         dueUnitsSum.irrMin += toSafeNumber(t.dueUnits?.irrMin, 0);
@@ -6344,8 +6379,8 @@
         paidUnitsSum.bigha += toSafeNumber(t.paidUnits?.bigha, 0);
         paidUnitsSum.irrMin += toSafeNumber(t.paidUnits?.irrMin, 0);
       });
-      (state.expenses || []).forEach(ex => {
-        if (!expenseMatchesScope(ex, scope)) return;
+      (Array.isArray(state.expenses) ? state.expenses : []).forEach(ex => {
+        if (!ex || typeof ex !== 'object' || !expenseMatchesScope(ex, scope)) return;
         totalExpense += Math.max(0, Math.round(toSafeNumber(ex.amount, 0)));
       });
       const netBalance = totalCurrentNet - totalExpense;
@@ -6395,7 +6430,8 @@
 
       const tabsEl = document.getElementById('status-tabs');
       if (tabsEl) {
-        const drvStats = (typeof getDriverTimeStats === 'function') ? getDriverTimeStats() : { totalMin: 0 };
+        let drvStats = { totalMin: 0 };
+        try { drvStats = (typeof getDriverTimeStats === 'function') ? getDriverTimeStats() : { totalMin: 0 }; } catch {}
         const tabs = [
           { id: 'all', lbl: bn ? 'সব' : 'All', cnt: counts.all }
         ];
@@ -6414,10 +6450,10 @@
         tabsEl.innerHTML = tabs.map(tb => {
           const isActive = activeTab === tb.id;
           const clickExpr = tb.id === 'all'
-            ? "activeBodyView='ledger'; activeTab='all'; renderHome(); openAllLedgerPopup(true);"
+            ? "activeBodyView='ledger'; activeTab='all'; openAllLedgerPopup(true);"
             : tb.id === 'driver'
-              ? "activeTab='driver'; renderHome(); openDriverPage()"
-              : `activeTab='${tb.id}'; renderHome(); openStatusFilterPopup('${tb.id}', true)`;
+              ? "activeTab='driver'; openDriverPage();"
+              : `activeTab='${tb.id}'; openStatusFilterPopup('${tb.id}', true);`;
           const badgeTxt = tb.isDriver
             ? `${fmtNum(tb.cnt)} ${bn ? 'মি.' : 'm'}`
             : fmtNum(tb.cnt);
@@ -6435,7 +6471,7 @@
                 ? 'bg-sky-50/90 text-sky-900 border border-sky-200 hover:bg-sky-100'
                 : (isPlowOnly ? 'bg-amber-50/90 text-amber-950 border border-amber-200 hover:bg-amber-100' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'));
           const btnCls = isActive ? (activeClsMap[tb.id] || 'bg-emerald-600 text-white shadow') : idleCls;
-          return `<button ${tb.isDriver ? 'id="btn-tab-driver"' : ''} onclick="${clickExpr}" class="w-full px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition min-h-[40px] flex items-center justify-center text-center whitespace-nowrap truncate ${btnCls}">${tb.lbl} (${badgeTxt})</button>`;
+          return `<button type="button" ${tb.isDriver ? 'id="btn-tab-driver"' : ''} onclick="${clickExpr}" class="w-full px-2 py-2 rounded-xl text-[11px] sm:text-xs font-extrabold transition min-h-[48px] flex items-center justify-center text-center whitespace-nowrap truncate ${btnCls}">${tb.lbl} (${badgeTxt})</button>`;
         }).join('');
       }
       if (typeof syncSubpageBottomBar === 'function') syncSubpageBottomBar();
@@ -8739,19 +8775,11 @@
       }
       navPush('all_ledger_popup', () => openAllLedgerPopup(false));
       const bn = state.lang === 'bn';
-      const q = String(allLedgerSearchQuery || '').trim();
-      const rows = (state.customers || []).filter(c => matchesCustomerSearch(c, q));
-      let sumGross = 0, sumDisc = 0, sumNet = 0, sumPaid = 0, sumDue = 0, entryCnt = 0;
-      rows.forEach(c => {
-        const t = calcCustomerTotals(c);
-        sumGross += t.grossTotal; sumDisc += t.discount; sumNet += t.netTotal; sumPaid += t.totalPaid; sumDue += t.due;
-        entryCnt += (c.entries || []).length;
-      });
       openModal(`
         <div class="flex items-center justify-between gap-1.5 pb-1.5 mb-1.5 border-b border-slate-200">
           <div class="min-w-0 flex-1 flex items-baseline gap-1.5 flex-wrap">
-            <h3 class="text-sm sm:text-base font-extrabold text-emerald-900 break-words">📋 ${bn ? 'সকল হিসাব (All)' : 'All Ledger'} (<span id="all-ledger-count">${fmtNum(rows.length)}</span>)</h3>
-            <span id="all-ledger-entry-cnt" class="text-[10px] font-bold text-slate-500 whitespace-nowrap">${bn ? `এন্ট্রি: ${fmtNum(entryCnt)}টি` : `Entries: ${entryCnt}`}</span>
+            <h3 class="text-sm sm:text-base font-extrabold text-emerald-900 break-words">📋 ${bn ? 'সকল হিসাব (All)' : 'All Ledger'} (<span id="all-ledger-count">০</span>)</h3>
+            <span id="all-ledger-entry-cnt" class="text-[10px] font-bold text-slate-500 whitespace-nowrap">${bn ? 'এন্ট্রি: ০টি' : 'Entries: 0'}</span>
           </div>
           <div class="flex items-center shrink-0">
             <button id="btn-all-search-toggle" type="button" onclick="toggleAllLedgerSearch()" title="${bn ? 'খুঁজুন' : 'Search'}" aria-label="${bn ? 'খুঁজুন' : 'Search'}"
@@ -8763,10 +8791,10 @@
           </div>
         </div>
         <div class="grid grid-cols-4 gap-1 mb-1.5 text-center">
-          <div class="px-1 py-1 rounded-lg bg-slate-50 border border-slate-200 min-w-0"><div class="text-slate-500 font-bold text-[9.5px] leading-none truncate">${bn ? 'বিল' : 'Net'}</div><div id="all-sum-net" class="font-extrabold text-slate-900 text-[11px] sm:text-xs leading-tight mt-0.5 truncate">${fmtMoney(sumNet)}</div></div>
-          <div class="px-1 py-1 rounded-lg bg-emerald-50 border border-emerald-200 min-w-0"><div class="text-emerald-700 font-bold text-[9.5px] leading-none truncate">${bn ? 'দিয়েছে' : 'Paid'}</div><div id="all-sum-paid" class="font-extrabold text-emerald-800 text-[11px] sm:text-xs leading-tight mt-0.5 truncate">${fmtMoney(sumPaid)}</div></div>
-          <div class="px-1 py-1 rounded-lg bg-rose-50 border border-rose-200 min-w-0"><div class="text-rose-700 font-bold text-[9.5px] leading-none truncate">${bn ? 'বাকি' : 'Due'}</div><div id="all-sum-due" class="font-extrabold text-rose-800 text-[11px] sm:text-xs leading-tight mt-0.5 truncate">${fmtMoney(sumDue)}</div></div>
-          <div class="px-1 py-1 rounded-lg bg-amber-50 border border-amber-200 min-w-0"><div class="text-amber-700 font-bold text-[9.5px] leading-none truncate">${bn ? 'ছাড়' : 'Disc'}</div><div id="all-sum-disc" class="font-extrabold text-amber-800 text-[11px] sm:text-xs leading-tight mt-0.5 truncate">${fmtMoney(sumDisc)}</div></div>
+          <div class="px-1 py-1 rounded-lg bg-slate-50 border border-slate-200 min-w-0"><div class="text-slate-500 font-bold text-[9.5px] leading-none truncate">${bn ? 'বিল' : 'Net'}</div><div id="all-sum-net" class="font-extrabold text-slate-900 text-[11px] sm:text-xs leading-tight mt-0.5 truncate">${fmtMoney(0)}</div></div>
+          <div class="px-1 py-1 rounded-lg bg-emerald-50 border border-emerald-200 min-w-0"><div class="text-emerald-700 font-bold text-[9.5px] leading-none truncate">${bn ? 'দিয়েছে' : 'Paid'}</div><div id="all-sum-paid" class="font-extrabold text-emerald-800 text-[11px] sm:text-xs leading-tight mt-0.5 truncate">${fmtMoney(0)}</div></div>
+          <div class="px-1 py-1 rounded-lg bg-rose-50 border border-rose-200 min-w-0"><div class="text-rose-700 font-bold text-[9.5px] leading-none truncate">${bn ? 'বাকি' : 'Due'}</div><div id="all-sum-due" class="font-extrabold text-rose-800 text-[11px] sm:text-xs leading-tight mt-0.5 truncate">${fmtMoney(0)}</div></div>
+          <div class="px-1 py-1 rounded-lg bg-amber-50 border border-amber-200 min-w-0"><div class="text-amber-700 font-bold text-[9.5px] leading-none truncate">${bn ? 'ছাড়' : 'Disc'}</div><div id="all-sum-disc" class="font-extrabold text-amber-800 text-[11px] sm:text-xs leading-tight mt-0.5 truncate">${fmtMoney(0)}</div></div>
         </div>
         <div id="all-ledger-search-wrap" class="relative mb-1.5 shrink-0 ${allLedgerSearchOpen ? '' : 'hidden'}">
           <input id="all-ledger-search" type="text" value="${escapeHtml(allLedgerSearchQuery)}"
@@ -8792,33 +8820,34 @@
       const q = String(allLedgerSearchQuery || '').trim();
       const scope = getActiveHomeScope();
       const isAll = isDefaultAllScope(scope);
-      const rows = (state.customers || []).filter(c => {
+      const rows = (Array.isArray(state.customers) ? state.customers : []).filter(c => {
+        if (!c || typeof c !== 'object') return false;
         if (!matchesCustomerSearch(c, q)) return false;
         if (isAll) return true;
-        const hasEntry = (c.entries || []).some(e => entryMatchesScope(e, scope));
-        const hasOpening = (c.openingDues || []).some(od => openingDueMatchesScope(od, scope));
+        const hasEntry = (c.entries || []).some(e => e && entryMatchesScope(e, scope));
+        const hasOpening = (c.openingDues || []).some(od => od && openingDueMatchesScope(od, scope));
         return hasEntry || hasOpening;
       }).sort(compareCustomersByLatestDateDesc);
       let sumDisc = 0, sumNet = 0, sumPaid = 0, sumDue = 0, entryCnt = 0;
-      rows.forEach(c => {
+      const rowData = rows.map(c => {
         const t = calcCustomerTotals(c, scope);
+        const scopedEntLen = isAll ? (c.entries || []).length : (c.entries || []).filter(e => e && entryMatchesScope(e, scope)).length;
         sumDisc += t.discount; sumNet += t.netTotal; sumPaid += t.totalPaid; sumDue += t.due;
-        entryCnt += isAll ? (c.entries || []).length : (c.entries || []).filter(e => entryMatchesScope(e, scope)).length;
+        entryCnt += scopedEntLen;
+        return { c, t, scopedEntLen };
       });
       const setEl = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-      setEl('all-ledger-count', fmtNum(rows.length));
+      setEl('all-ledger-count', fmtNum(rowData.length));
       setEl('all-ledger-entry-cnt', bn ? `মোট এন্ট্রি: ${fmtNum(entryCnt)}টি` : `Entries: ${entryCnt}`);
       setEl('all-sum-net', fmtMoney(sumNet));
       setEl('all-sum-paid', fmtMoney(sumPaid));
       setEl('all-sum-due', fmtMoney(sumDue));
       setEl('all-sum-disc', fmtMoney(sumDisc));
-      tbody.innerHTML = rows.length ? rows.map((c, i) => {
-        const t = calcCustomerTotals(c, scope);
-        const scopedEnt = isAll ? (c.entries || []) : (c.entries || []).filter(e => entryMatchesScope(e, scope));
+      tbody.innerHTML = rowData.length ? rowData.map(({ c, t, scopedEntLen }, i) => {
         const cropIcon = getCustomerPrimaryCropIcon(c, isAll ? null : scope);
         return `<tr onclick="openCustomerHistory('${c.id}')" class="${i % 2 === 0 ? 'excel-row-green' : 'excel-row-brown'} cursor-pointer hover:brightness-95 transition border-b border-slate-200">
           <td class="px-1 py-2 font-extrabold text-slate-900 max-w-[126px]">
-            <div class="inline-flex items-center gap-1 min-w-0 max-w-full text-[11px] sm:text-xs leading-tight"><span class="text-xs leading-none shrink-0">${cropIcon}</span><span class="truncate">${escapeHtml(displayText(c.name))}</span><span class="text-[9.5px] font-bold text-slate-500 shrink-0">(${fmtNum(scopedEnt.length)})</span></div>
+            <div class="inline-flex items-center gap-1 min-w-0 max-w-full text-[11px] sm:text-xs leading-tight"><span class="text-xs leading-none shrink-0">${cropIcon}</span><span class="truncate">${escapeHtml(displayText(c.name))}</span><span class="text-[9.5px] font-bold text-slate-500 shrink-0">(${fmtNum(scopedEntLen)})</span></div>
           </td>
           <td class="px-1 py-2 text-right font-bold text-[10.5px] sm:text-xs whitespace-nowrap tabular-nums">${fmtMoney(t.netTotal)}</td>
           <td class="px-1 py-2 text-right font-bold text-emerald-700 text-[10.5px] sm:text-xs whitespace-nowrap tabular-nums">${fmtMoney(t.totalPaid)}</td>
@@ -8917,20 +8946,23 @@
       const q = String(statusSearchQueries[statusKey] || '').trim();
       const scope = getActiveHomeScope();
       const isAll = isDefaultAllScope(scope);
-      const rows = (state.customers || []).filter(c => {
-        if (!isAll) {
-          const hasEntry = (c.entries || []).some(e => entryMatchesScope(e, scope));
-          const hasOpening = (c.openingDues || []).some(od => openingDueMatchesScope(od, scope));
-          if (!hasEntry && !hasOpening) return false;
-        }
-        const t = calcCustomerTotals(c, scope);
-        if (t.status !== statusKey) return false;
-        return matchesCustomerSearch(c, q);
-      }).sort(compareCustomersByLatestDateDesc);
+      const rowData = [];
       let sumPaid = 0, sumDue = 0, sumNet = 0, sumDisc = 0, entryCnt = 0;
       const sumUnits = { plowingMin: 0, irrMin: 0, bigha: 0 };
-      rows.forEach(c => {
-        const t = calcCustomerTotals(c, scope);
+      const sortedCusts = (Array.isArray(state.customers) ? state.customers : []).filter(c => {
+        if (!c || typeof c !== 'object') return false;
+        if (!isAll) {
+          const hasEntry = (c.entries || []).some(e => e && entryMatchesScope(e, scope));
+          const hasOpening = (c.openingDues || []).some(od => od && openingDueMatchesScope(od, scope));
+          if (!hasEntry && !hasOpening) return false;
+        }
+        return matchesCustomerSearch(c, q);
+      }).sort(compareCustomersByLatestDateDesc);
+      sortedCusts.forEach(c => {
+        let t;
+        try { t = calcCustomerTotals(c, scope); } catch { return; }
+        if (t.status !== statusKey) return;
+        const scopedEntLen = isAll ? (c.entries || []).length : (c.entries || []).filter(e => e && entryMatchesScope(e, scope)).length;
         sumPaid += t.totalPaid;
         sumDue += t.due;
         sumNet += t.netTotal;
@@ -8938,10 +8970,11 @@
         sumUnits.plowingMin += toSafeNumber(t.totalUnits?.plowingMin, 0);
         sumUnits.irrMin += toSafeNumber(t.totalUnits?.irrMin, 0);
         sumUnits.bigha += toSafeNumber(t.totalUnits?.bigha, 0);
-        entryCnt += isAll ? (c.entries || []).length : (c.entries || []).filter(e => entryMatchesScope(e, scope)).length;
+        entryCnt += scopedEntLen;
+        rowData.push({ c, t, scopedEntLen });
       });
       const setEl = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-      setEl('status-popup-count', fmtNum(rows.length));
+      setEl('status-popup-count', fmtNum(rowData.length));
       setEl('status-popup-entry-cnt', bn ? `মোট এন্ট্রি: ${fmtNum(entryCnt)}টি` : `Entries: ${entryCnt}`);
       if (statusKey === 'paid' || statusKey === 'partial') {
         setEl('status-popup-time-sum', `${bn ? 'মোট ফাইনাল টাইম:' : 'Total Time:'} ${formatHomeMinutesSummary(sumUnits, bn)}`);
@@ -8951,14 +8984,11 @@
       setEl('status-sum-due', fmtMoney(sumDue));
       setEl('status-sum-disc', fmtMoney(sumDisc));
 
-      const slice = rows;
-      tbody.innerHTML = slice.length ? slice.map((c, i) => {
-        const t = calcCustomerTotals(c, scope);
-        const scopedEnt = isAll ? (c.entries || []) : (c.entries || []).filter(e => entryMatchesScope(e, scope));
+      tbody.innerHTML = rowData.length ? rowData.map(({ c, t, scopedEntLen }, i) => {
         const cropIcon = getCustomerPrimaryCropIcon(c, isAll ? null : scope);
         return `<tr onclick="openCustomerHistory('${c.id}')" class="${i % 2 === 0 ? 'excel-row-green' : 'excel-row-brown'} cursor-pointer hover:brightness-95 transition border-b border-slate-200">
           <td class="px-1 py-2 font-extrabold text-slate-900 max-w-[126px]">
-            <div class="inline-flex items-center gap-1 min-w-0 max-w-full text-[11px] sm:text-xs leading-tight"><span class="text-xs leading-none shrink-0">${cropIcon}</span><span class="truncate">${escapeHtml(displayText(c.name))}</span><span class="text-[9.5px] font-bold text-slate-500 shrink-0">(${fmtNum(scopedEnt.length)})</span></div>
+            <div class="inline-flex items-center gap-1 min-w-0 max-w-full text-[11px] sm:text-xs leading-tight"><span class="text-xs leading-none shrink-0">${cropIcon}</span><span class="truncate">${escapeHtml(displayText(c.name))}</span><span class="text-[9.5px] font-bold text-slate-500 shrink-0">(${fmtNum(scopedEntLen)})</span></div>
           </td>
           <td class="px-1 py-2 text-right font-bold text-[10.5px] sm:text-xs whitespace-nowrap tabular-nums">${fmtMoney(t.netTotal)}</td>
           <td class="px-1 py-2 text-right font-bold text-emerald-700 text-[10.5px] sm:text-xs whitespace-nowrap tabular-nums">${fmtMoney(t.totalPaid)}</td>
@@ -8972,7 +9002,7 @@
         </tr>`;
       }).join('') : `<tr><td colspan="5" class="text-center py-10 text-slate-400 font-bold">${bn ? 'কোনো হিসাব পাওয়া যায়নি' : 'No records found'}</td></tr>`;
       const pagEl = document.getElementById('status-popup-pagination');
-      if (pagEl) pagEl.innerHTML = renderPaginationBar(rows.length, pageState.status, `pageState.status=__P__; filterStatusPopupRows('${statusKey}')`);
+      if (pagEl) pagEl.innerHTML = renderPaginationBar(rowData.length, pageState.status, `pageState.status=__P__; filterStatusPopupRows('${statusKey}')`);
     }
 
     function deleteCustomerConfirm(cid) {
@@ -14368,20 +14398,35 @@
       return Array.from(map.values()).sort((a, b) => Number(b.deletedAt || 0) - Number(a.deletedAt || 0));
     }
 
-    function sanitizeStateObject(raw) {
+    function sanitizeStateObject(raw, opts = null) {
       const src = (raw && typeof raw === 'object') ? raw : {};
+      const skipDeleted = Boolean(opts && opts.skipDeletedItems);
+      const baseSettings = (DEFAULT_STATE && DEFAULT_STATE.settings) ? DEFAULT_STATE.settings : {};
+      const srcSettings = (src.settings && typeof src.settings === 'object') ? src.settings : {};
       return {
-        ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
-        ...src,
-        settings: { ...DEFAULT_STATE.settings, ...(src.settings || {}) },
+        schemaVersion: Number(src.schemaVersion || CURRENT_SCHEMA_VERSION),
+        lang: src.lang === 'en' ? 'en' : 'bn',
+        activeYear: String(src.activeYear || new Date().getFullYear()),
         yearsStore: (src.yearsStore && typeof src.yearsStore === 'object') ? src.yearsStore : {},
+        crops: (Array.isArray(src.crops) && src.crops.length > 0) ? src.crops : DEFAULT_CROPS.map(c => ({ ...c })),
+        settings: { ...baseSettings, ...srcSettings },
         customers: Array.isArray(src.customers) ? src.customers : [],
         expenses: Array.isArray(src.expenses) ? src.expenses : [],
-        deletedItems: Array.isArray(src.deletedItems)
+        deletedItems: skipDeleted ? [] : (Array.isArray(src.deletedItems)
           ? src.deletedItems.map((d, i) => normalizeDeletedItem(d, i)).filter(Boolean)
-          : [],
+          : []),
         driver: normalizeDriverState(src.driver)
       };
+    }
+
+    function compactStateForSnapshot(appState) {
+      const clean = sanitizeStateObject(appState, { skipDeletedItems: true });
+      const copy = JSON.parse(JSON.stringify(clean));
+      copy.deletedItems = [];
+      if (copy.settings && typeof copy.settings === 'object' && copy.settings.profilePhoto) {
+        copy.settings.profilePhoto = '';
+      }
+      return copy;
     }
 
     function formatSnapshotDate(ts) {
@@ -14403,7 +14448,7 @@
     }
 
     function buildSnapshotRecord(appState, existingIds = null) {
-      const clean = sanitizeStateObject(appState);
+      const compactData = compactStateForSnapshot(appState);
       let ts = Date.now();
       let id = `snap_${ts}`;
       if (existingIds && existingIds.has(id)) {
@@ -14416,16 +14461,22 @@
         date: formatSnapshotDate(ts),
         time: formatSnapshotTime(ts),
         timestamp: ts,
-        summary: buildSnapshotSummary(clean),
-        data: JSON.parse(JSON.stringify(clean))
+        summary: buildSnapshotSummary(compactData),
+        data: compactData
       };
     }
 
-    function normalizeSnapshotItem(item, fallbackIdx = 0) {
+    function normalizeSnapshotItem(item, fallbackIdx = 0, opts = null) {
       if (!item || typeof item !== 'object') return null;
       const rawData = (item.data && typeof item.data === 'object') ? item.data : item;
       if (!Array.isArray(rawData.customers)) return null;
-      const cleanData = sanitizeStateObject(rawData);
+      const cleanData = (opts && opts.inPlace)
+        ? sanitizeStateObject(rawData, { skipDeletedItems: true })
+        : compactStateForSnapshot(rawData);
+      if (opts && opts.inPlace) {
+        cleanData.deletedItems = [];
+        if (cleanData.settings && cleanData.settings.profilePhoto) cleanData.settings.profilePhoto = '';
+      }
       const ts = Number(item.timestamp || 0) || (Date.parse(item.updatedAt || item.date || '') || (Date.now() - fallbackIdx * 1000));
       return {
         id: String(item.id || `snap_${ts}_${fallbackIdx}`),
@@ -14433,7 +14484,7 @@
         time: String(item.time || formatSnapshotTime(ts)),
         timestamp: ts,
         summary: String(item.summary || buildSnapshotSummary(cleanData)),
-        data: JSON.parse(JSON.stringify(cleanData))
+        data: cleanData
       };
     }
 
@@ -14449,7 +14500,7 @@
       // v2 envelope (or any object carrying snapshots[])
       if (Array.isArray(parsed.snapshots)) {
         const snaps = parsed.snapshots
-          .map((s, idx) => normalizeSnapshotItem(s, idx))
+          .map((s, idx) => normalizeSnapshotItem(s, idx, { inPlace: true }))
           .filter(Boolean);
         const curRaw = (parsed.current && typeof parsed.current === 'object' && Array.isArray(parsed.current.customers))
           ? parsed.current
@@ -14467,7 +14518,7 @@
           version: BACKUP_SCHEMA_VERSION,
           updatedAt: String(parsed.updatedAt || new Date().toISOString()),
           current: cleanCurrent,
-          snapshots: snaps,
+          snapshots: snaps.length > MAX_BACKUP_SNAPSHOTS ? snaps.slice(snaps.length - MAX_BACKUP_SNAPSHOTS) : snaps,
           deletedItems: mergedDeleted
         };
       }
@@ -14476,13 +14527,14 @@
       if (Array.isArray(parsed.customers)) {
         const cleanLegacy = sanitizeStateObject(parsed);
         const ts = Date.parse(parsed.updatedAt || '') || Date.now();
+        const compactLegacy = compactStateForSnapshot(cleanLegacy);
         const legacySnap = {
           id: `snap_v1_${ts}`,
           date: formatSnapshotDate(ts),
           time: formatSnapshotTime(ts),
           timestamp: ts,
-          summary: buildSnapshotSummary(cleanLegacy),
-          data: JSON.parse(JSON.stringify(cleanLegacy))
+          summary: buildSnapshotSummary(compactLegacy),
+          data: compactLegacy
         };
         return {
           app: 'AgroTrac',
@@ -14498,11 +14550,11 @@
       return null;
     }
 
-    // CRITICAL: Always preserve ALL existing snapshots[] and deletedItems[]; respect permanently purged IDs.
-    const MAX_BACKUP_SNAPSHOTS = 20;
+    // CRITICAL: Always preserve recent snapshots[] and ALL deletedItems[]; respect permanently purged IDs.
+    const MAX_BACKUP_SNAPSHOTS = 10;
     function buildMergedBackupJson(existingEnvelope, currentState) {
       const existingSnaps = (existingEnvelope && Array.isArray(existingEnvelope.snapshots))
-        ? existingEnvelope.snapshots.map((s, i) => normalizeSnapshotItem(s, i)).filter(Boolean)
+        ? existingEnvelope.snapshots.map((s, i) => normalizeSnapshotItem(s, i, { inPlace: true })).filter(Boolean)
         : [];
       const seenIds = new Set(existingSnaps.map(s => s.id));
       const newSnap = buildSnapshotRecord(currentState, seenIds);
@@ -14517,12 +14569,12 @@
         cleanCurrent.deletedItems || [],
         purgedSet
       );
-      cleanCurrent.deletedItems = JSON.parse(JSON.stringify(mergedDeleted));
+      cleanCurrent.deletedItems = mergedDeleted;
       return {
         app: 'AgroTrac',
         version: BACKUP_SCHEMA_VERSION,
         updatedAt: new Date().toISOString(),
-        current: JSON.parse(JSON.stringify(cleanCurrent)),
+        current: cleanCurrent,
         snapshots: mergedSnapshots,
         deletedItems: mergedDeleted
       };
@@ -14724,23 +14776,29 @@
       }
       showToast(bn ? `✅ Google Drive কানেক্ট হয়েছে${driveUserEmail ? ': ' + driveUserEmail : ''}!` : `✅ Google Drive connected${driveUserEmail ? ': ' + driveUserEmail : ''}!`);
       refreshDriveRelatedModals();
+      let didAutoRestore = false;
       if (countStateRecords(state) === 0 || (prevEmail && driveUserEmail && prevEmail !== driveUserEmail.toLowerCase())) {
         // Freshly installed / empty local ledger / switched Gmail: auto-restore full backup from Drive immediately!
         showToast(bn ? '⏳ Drive থেকে পুরনো সম্পূর্ণ ব্যাকআপ অটো-রিস্টোর হচ্ছে...' : '⏳ Auto-restoring full backup from Drive...');
-        await restoreFromGoogleDrive(false, { autoApply: true, silentIfMissing: true });
+        didAutoRestore = Boolean(await restoreFromGoogleDrive(false, { autoApply: true, silentIfMissing: true }));
+      }
+      if (didAutoRestore) {
+        // Already freshly restored from Drive — skip redundant re-upload & blocking setup overlay so Home stays smooth and touchable!
+        _postSignInRequireLocalFolder = false;
+        return;
       }
       if (_postSignInRequireLocalFolder) {
         _postSignInRequireLocalFolder = false;
         if (!hasAnyLocalFolder()) {
           if (countStateRecords(state) > 0) {
-            syncToGoogleDriveNow(true);
+            setTimeout(() => syncToGoogleDriveNow(true), 1200);
           }
-          setTimeout(() => openLocalFolderSaveAsPrompt(false, true), 260);
+          setTimeout(() => openLocalFolderSaveAsPrompt(false, true), 300);
           return;
         }
       }
       if (countStateRecords(state) > 0) {
-        syncToGoogleDriveNow(true);
+        setTimeout(() => syncToGoogleDriveNow(true), 1000);
       }
     };
 
@@ -14870,19 +14928,24 @@
               } catch {}
               showToast(bn ? '✅ Google Drive কানেক্ট হয়েছে!' : '✅ Google Drive connected!');
               refreshDriveRelatedModals();
+              let didAutoRestoreWeb = false;
               if (countStateRecords(state) === 0) {
-                await restoreFromGoogleDrive(false, { autoApply: true, silentIfMissing: true });
+                didAutoRestoreWeb = Boolean(await restoreFromGoogleDrive(false, { autoApply: true, silentIfMissing: true }));
+              }
+              if (didAutoRestoreWeb) {
+                _postSignInRequireLocalFolder = false;
+                return;
               }
               if (_postSignInRequireLocalFolder) {
                 _postSignInRequireLocalFolder = false;
                 if (!hasAnyLocalFolder()) {
-                  if (countStateRecords(state) > 0) syncToGoogleDriveNow(true);
-                  setTimeout(() => openLocalFolderSaveAsPrompt(false, true), 260);
+                  if (countStateRecords(state) > 0) setTimeout(() => syncToGoogleDriveNow(true), 1200);
+                  setTimeout(() => openLocalFolderSaveAsPrompt(false, true), 300);
                   return;
                 }
               }
               if (countStateRecords(state) > 0) {
-                syncToGoogleDriveNow(true);
+                setTimeout(() => syncToGoogleDriveNow(true), 1000);
               }
             } else {
               showToast(bn ? 'Google সাইন-ইন বাতিল বা ব্যর্থ হয়েছে!' : 'Google Sign-In cancelled or failed!');
@@ -15020,7 +15083,7 @@
     async function saveDriveJsonEnvelope(envelope, folderId = '', existingFileId = '') {
       const targetFolderId = folderId || await getOrCreateDriveBackupFolderId();
       const fileId = existingFileId || await findOrReuseDriveJsonFileId(targetFolderId);
-      const content = JSON.stringify(envelope, null, 2);
+      const content = JSON.stringify(envelope);
       const meta = fileId
         ? { name: DRIVE_JSON_NAME, mimeType: 'application/json' }
         : { name: DRIVE_JSON_NAME, mimeType: 'application/json', parents: [targetFolderId] };
@@ -15174,8 +15237,14 @@
         if (autoApply && envelopeHasRestoreData(envelope)) {
           const candidates = getFullRestoreCandidates(envelope);
           if (candidates.length > 0 && candidates[0].data) {
-            applyEnvelopeCandidateDirectly(envelope, candidates[0], 'drive');
-            return true;
+            try {
+              applyEnvelopeCandidateDirectly(envelope, candidates[0], 'drive');
+              return true;
+            } catch (applyErr) {
+              showToast(bn ? 'ব্যাকআপ রিস্টোর করতে সমস্যা হয়েছে! আবার চেষ্টা করুন।' : 'Failed to apply Drive backup! Please retry.');
+              try { renderHome(); } catch {}
+              return false;
+            }
           }
         }
         if (autoApply && silentIfMissing) {
@@ -15282,14 +15351,14 @@
       }
       if (Array.isArray(envelope.snapshots)) {
         const sortedSnaps = [...envelope.snapshots]
-          .map((s, i) => normalizeSnapshotItem(s, i))
+          .map((s, i) => normalizeSnapshotItem(s, i, { inPlace: true }))
           .filter(Boolean)
           .sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
         sortedSnaps.forEach(s => {
           pushCandidate('snap', s.timestamp, s.data, s.date, s.time);
         });
       }
-      return candidates.slice(0, 25);
+      return candidates.slice(0, 15);
     }
 
     async function fetchDriveBackupEnvelopeWithAuth() {
@@ -15351,7 +15420,7 @@
         return false;
       }
       const target = candidates[0];
-      const clean = sanitizeStateObject(JSON.parse(JSON.stringify(target.data)));
+      const clean = sanitizeStateObject(target.data);
       if (!Array.isArray(clean.customers) || clean.customers.length === 0) {
         const yKeys = Object.keys(clean.yearsStore || {}).filter(y => {
           const ys = clean.yearsStore[y];
@@ -15373,23 +15442,30 @@
         purgedSet
       );
       (clean.customers || []).forEach(c => {
+        if (!c || typeof c !== 'object') return;
         if (!Array.isArray(c.entries)) c.entries = [];
         if (!Array.isArray(c.payments)) c.payments = [];
+        if (!Array.isArray(c.openingDues)) c.openingDues = [];
       });
-      migrateStateData(clean, { force: true });
+      try { migrateStateData(clean, { force: true }); } catch {}
       state = clean;
       saveState({ skipDriveAutoSync: true, skipLocalAutoSync: true });
-      if (!isPracticeMode && sourceLabel === 'Google Drive' && hasAnyLocalFolder()) {
-        if (getNativeFolderLabel()) saveToNativeBackupFolder(true);
-        else if (localDirHandle) writeFilesToLocalFolder(localDirHandle).catch(() => {});
-      }
-      initYearStore();
-      applyThemeAndBg();
-      initWelcomeScreen();
-      renderHome();
+      try { initYearStore(); } catch {}
+      closeRoomSwitcherMenu();
+      document.getElementById('mode-hub-screen')?.classList.add('hidden');
+      document.getElementById('welcome-screen')?.classList.add('hidden');
+      try { applyThemeAndBg(); } catch {}
       markBackupDone();
-      const m = target.metrics;
-      navCloseAll();
+      const m = target.metrics || computeSnapshotMetrics(clean);
+      navCloseAll(true);
+      if (!isPracticeMode && sourceLabel === 'Google Drive' && hasAnyLocalFolder()) {
+        setTimeout(() => {
+          try {
+            if (getNativeFolderLabel()) saveToNativeBackupFolder(true);
+            else if (localDirHandle) writeFilesToLocalFolder(localDirHandle).catch(() => {});
+          } catch {}
+        }, 700);
+      }
       showToast(bn
         ? `✅ ${sourceLabel} থেকে ফুল Restore হয়েছে! (${toBnNum(String(m.totalCustomers))} গ্রাহক, ${toBnNum(String(m.totalExpenses))} খরচ • Bin-এ ${toBnNum(String(clean.deletedItems.length))}টি)`
         : `✅ Restored from ${sourceLabel}! (${m.totalCustomers} customers, ${m.totalExpenses} expenses • ${clean.deletedItems.length} in Bin)`);
@@ -15788,7 +15864,7 @@
 
     function applyEnvelopeCandidateDirectly(envelope, target, source = 'drive') {
       const bn = state.lang === 'bn';
-      const clean = sanitizeStateObject(JSON.parse(JSON.stringify(target.data)));
+      const clean = sanitizeStateObject(target.data);
       // Preserve active year if current data resides inside yearsStore
       if (!Array.isArray(clean.customers) || clean.customers.length === 0) {
         const yKeys = Object.keys(clean.yearsStore || {}).filter(y => {
@@ -15811,25 +15887,32 @@
         purgedSet
       );
       (clean.customers || []).forEach(c => {
+        if (!c || typeof c !== 'object') return;
         if (!Array.isArray(c.entries)) c.entries = [];
         if (!Array.isArray(c.payments)) c.payments = [];
+        if (!Array.isArray(c.openingDues)) c.openingDues = [];
       });
-      migrateStateData(clean, { force: true });
+      try { migrateStateData(clean, { force: true }); } catch {}
       state = clean;
       const fromDrive = source === 'drive';
       saveState({ skipDriveAutoSync: true, skipLocalAutoSync: true });
-      if (!isPracticeMode && fromDrive && hasAnyLocalFolder()) {
-        if (getNativeFolderLabel()) saveToNativeBackupFolder(true);
-        else if (localDirHandle) writeFilesToLocalFolder(localDirHandle).catch(() => {});
-      }
-      initYearStore();
-      applyThemeAndBg();
-      initWelcomeScreen();
-      renderHome();
+      try { initYearStore(); } catch {}
+      closeRoomSwitcherMenu();
+      document.getElementById('mode-hub-screen')?.classList.add('hidden');
+      document.getElementById('welcome-screen')?.classList.add('hidden');
+      try { applyThemeAndBg(); } catch {}
       markBackupDone();
       const m = target.metrics || computeSnapshotMetrics(clean);
       restoreModalCtx = null;
-      navCloseAll();
+      navCloseAll(true);
+      if (!isPracticeMode && fromDrive && hasAnyLocalFolder()) {
+        setTimeout(() => {
+          try {
+            if (getNativeFolderLabel()) saveToNativeBackupFolder(true);
+            else if (localDirHandle) writeFilesToLocalFolder(localDirHandle).catch(() => {});
+          } catch {}
+        }, 700);
+      }
       showToast(bn
         ? `✅ সম্পূর্ণ ব্যাকআপ অটো-রিস্টোর হয়েছে! (${toBnNum(String(m.totalCustomers))} গ্রাহক, ${toBnNum(String(m.totalEntries))} এন্ট্রি, ${toBnNum(String(m.totalExpenses))} খরচ)`
         : `✅ Full backup restored! (${m.totalCustomers} customers, ${m.totalEntries} entries, ${m.totalExpenses} expenses)`);
@@ -16405,7 +16488,7 @@
         app: 'AgroTrac',
         version: BACKUP_SCHEMA_VERSION,
         updatedAt: new Date().toISOString(),
-        current: JSON.parse(JSON.stringify(sanitizeStateObject(nextStateObj))),
+        current: sanitizeStateObject(nextStateObj),
         snapshots: cappedSnaps,
         deletedItems: nextModalList
       };
@@ -16711,7 +16794,7 @@
     }
 
     async function overwriteLocalFolderEnvelope(envelope) {
-      const jsonStr = JSON.stringify(envelope, null, 2);
+      const jsonStr = JSON.stringify(envelope);
       if (getNativeFolderLabel() && window.AgroTracAndroid) {
         if (typeof window.AgroTracAndroid.saveSingleJsonBackup === 'function') {
           return Boolean(window.AgroTracAndroid.saveSingleJsonBackup(jsonStr, DRIVE_JSON_NAME, true));
@@ -16751,7 +16834,7 @@
           return false;
         }
         const merged = buildMergedBackupJson(existing, state);
-        const jsonContent = JSON.stringify(merged, null, 2);
+        const jsonContent = JSON.stringify(merged);
         const ok = (typeof window.AgroTracAndroid.saveSingleJsonBackup === 'function')
           ? Boolean(window.AgroTracAndroid.saveSingleJsonBackup(jsonContent, DRIVE_JSON_NAME, Boolean(silent)))
           : Boolean(window.AgroTracAndroid.saveToBackupFolder?.(jsonContent, DRIVE_JSON_NAME, '', '', Boolean(silent)));
@@ -16858,7 +16941,7 @@
       const merged = buildMergedBackupJson(existing, state);
       const jf = await dirHandle.getFileHandle(DRIVE_JSON_NAME, { create: true });
       const jw = await jf.createWritable();
-      await jw.write(JSON.stringify(merged, null, 2));
+      await jw.write(JSON.stringify(merged));
       await jw.close();
       markBackupDone();
       updateLocalSaveDot();
@@ -16980,13 +17063,6 @@
               <span>📂</span><span>${driveDone ? (bn ? 'ফোল্ডার তৈরি করুন' : 'Create Local Folder') : (bn ? 'লোকাল ফোল্ডার (আগে ড্রাইভ করুন)' : 'Local Folder (Drive First)')}</span>
             </button>
             ${folderLabel ? `<div class="text-center text-xs font-bold text-emerald-700">✅ ${escapeHtml(folderLabel)} • ${DRIVE_JSON_NAME}</div>` : ''}
-          </div>
-
-          <div class="pt-4 border-t border-slate-200 flex items-center justify-center">
-            <label class="inline-flex items-center gap-2 cursor-pointer select-none px-2 py-1.5 rounded-xl hover:bg-amber-50">
-              <input id="chk-practice-mode" type="checkbox" ${isPracticeMode ? 'checked' : ''} onchange="togglePracticeModeCheckbox(this.checked)" class="w-4 h-4 accent-amber-500 rounded" />
-              <span class="text-xs font-bold text-slate-700">Tick for practice, data not save</span>
-            </label>
           </div>
         </div>
       `, 'max-w-full', true);
@@ -19259,14 +19335,17 @@
     }
 
     /* ================= অ্যাপ ইনিশিয়ালাইজেশন ================= */
-    window.onload = function () {
-      initYearStore();
-      initWelcomeScreen();
+    let _agroBooted = false;
+    function bootstrapAgroTracApp() {
+      if (_agroBooted) return;
+      _agroBooted = true;
+      try { initYearStore(); } catch {}
+      try { initWelcomeScreen(); } catch {}
       const welcomeEl = document.getElementById('welcome-screen');
       if (welcomeEl) welcomeEl.classList.remove('hidden', 'invisible', 'pointer-events-none');
-      applyThemeAndBg();
-      renderHome();
-      setTimeout(() => checkForAppUpdate(false), 1800);
+      try { applyThemeAndBg(); } catch {}
+      try { renderHome(); } catch {}
+      setTimeout(() => { try { checkForAppUpdate(false); } catch {} }, 1800);
       window.addEventListener('online', () => {
         setTimeout(() => checkForAppUpdate(false), 1200);
         if (driveUserEmail && isNativeAndroidAuthAvailable()) {
@@ -19320,7 +19399,13 @@
           });
         }
       } catch {}
-    };
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootstrapAgroTracApp, { once: true });
+    } else {
+      bootstrapAgroTracApp();
+    }
+    window.addEventListener('load', bootstrapAgroTracApp, { once: true });
   </script>
 </body>
 </html>
